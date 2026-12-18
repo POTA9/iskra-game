@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>ИСКРА</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338f9d7'/%3E%3Cstop offset='55%25' stop-color='%2358a6ff'/%3E%3Cstop offset='100%25' stop-color='%23b388ff'/%3E%3C/linearGradient%3E%3CradialGradient id='r' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%2338f9d7' stop-opacity='0.45'/%3E%3Cstop offset='100%25' stop-color='%23070b14' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23070b14'/%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%2338f9d7' stroke-opacity='0.38' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='26' fill='url(%23r)'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2358a6ff' stroke-opacity='0.32' stroke-width='1.5' stroke-dasharray='6 5'/%3E%3Cpath d='M32 7 L38.5 25.5 L57 32 L38.5 38.5 L32 57 L25.5 38.5 L7 32 L25.5 25.5 Z' fill='url(%23g)'/%3E%3Cpath d='M32 16 L35.2 28.8 L48 32 L35.2 35.2 L32 48 L28.8 35.2 L16 32 L28.8 28.8 Z' fill='%23ffffff' fill-opacity='0.88'/%3E%3Ccircle cx='32' cy='32' r='4.2' fill='%23ffd166'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338f9d7'/%3E%3Cstop offset='55%25' stop-color='%2358a6ff'/%3E%3Cstop offset='100%25' stop-color='%23b388ff'/%3E%3C/linearGradient%3E%3CradialGradient id='r' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%2338f9d7' stop-opacity='0.45'/%3E%3Cstop offset='100%25' stop-color='%23070b14' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23070b14'/%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%2338f9d7' stroke-opacity='0.38' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='26' fill='url(%23r)'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2358a6ff' stroke-opacity='0.32' stroke-width='1.5' stroke-dasharray='6 5'/%3E%3Cpath d='M32 7 L38.5 25.5 L57 32 L38.5 38.5 L32 57 L25.5 38.5 L7 32 L25.5 25.5 Z' fill='url(%23g)'/%3E%3Cpath d='M32 16 L35.2 28.8 L48 32 L35.2 35.2 L32 48 L28.8 35.2 L16 32 L28.8 28.8 Z' fill='%23ffffff' fill-opacity='0.88'/%3E%3Ccircle cx='32' cy='32' r='4.2' fill='%23ffd166'/%3E%3C/svg%3E" />
@@ -29,6 +29,7 @@
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
       overflow: hidden; background: var(--bg); color: var(--text);
+      touch-action: manipulation; overscroll-behavior: none; -webkit-text-size-adjust: 100%;
       font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
 
@@ -372,6 +373,57 @@
       .controls-hint { display: none; }
       .touch-hint { display: block !important; font-size: 13px; color: var(--muted); margin-top: 10px; line-height: 1.35; }
     }
+
+    .lobby-wrap { display: none; flex-direction: column; gap: 8px; margin-top: 8px; text-align: left; }
+    .lobby-wrap.active { display: flex; }
+    .lobby-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 800; color: var(--muted); }
+    .lobby-list { display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow-y: auto; }
+    .lobby-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 12px; border-radius: 12px;
+      background: rgba(16, 26, 48, 0.85); border: 1px solid rgba(88, 166, 255, 0.25);
+      font-size: 13px; color: var(--text);
+    }
+    .lobby-item-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .lobby-join-btn {
+      padding: 7px 14px; border-radius: 10px; border: 1px solid rgba(56, 249, 215, 0.55);
+      background: rgba(56, 249, 215, 0.14); color: var(--cyan); font: 800 12px Inter, sans-serif;
+      cursor: pointer; white-space: nowrap;
+    }
+    .lobby-empty { font-size: 12px; color: var(--muted); padding: 8px 10px; border-radius: 10px; background: rgba(16, 26, 48, 0.45); text-align: center; }
+
+    /* Extra readability bump for phones */
+    @media (max-width: 720px), (pointer: coarse) and (max-width: 1024px) {
+      .modal { touch-action: pan-y; width: 96vw !important; padding: 22px 16px !important; }
+      .title { font-size: 42px !important; }
+      .subtitle { font-size: 16px !important; }
+      .bar-wrap { height: 26px !important; }
+      .bar-wrap.xp { height: 14px !important; }
+      .bar-label, .bar-text { font-size: 14px !important; }
+      .chip { padding: 8px 12px !important; font-size: 15px !important; }
+      .icon-btn { width: 48px !important; height: 48px !important; font-size: 20px !important; }
+      .boss-name { font-size: 16px !important; }
+      .w-badge { padding: 8px 12px !important; font-size: 15px !important; }
+      .w-lvl { font-size: 13px !important; }
+      .toast { font-size: 16px !important; }
+      .stat-label { font-size: 13px !important; }
+      .stat-value { font-size: 23px !important; }
+      .section-label { font-size: 14px !important; }
+      .mode-card .mn { font-size: 17px !important; }
+      .mode-card .md { font-size: 14px !important; }
+      .diff-btn { font-size: 15px !important; padding: 13px 8px !important; }
+      .diff-desc { font-size: 14px !important; }
+      .primary-btn { font-size: 18px !important; min-height: 56px !important; }
+      .secondary-btn { font-size: 16px !important; min-height: 50px !important; }
+      .card-title { font-size: 19px !important; }
+      .card-desc { font-size: 15px !important; }
+      .lobby-item { font-size: 15px !important; padding: 11px 12px !important; }
+      .lobby-item-meta { font-size: 13px !important; }
+      .lobby-join-btn { font-size: 14px !important; padding: 9px 16px !important; }
+      .field-input { font-size: 16px !important; padding: 10px 12px !important; }
+      .touch-hint { font-size: 14px !important; }
+      .hud { touch-action: none; }
+    }
   </style>
 </head>
 <body>
@@ -472,9 +524,18 @@
       </div>
 
       <div class="room-row" id="roomRow">
-        <span style="font-size:11.5px;font-weight:700;color:var(--muted);white-space:nowrap">Комната:</span>
+        <span style="font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap">Комната:</span>
         <input class="field-input" id="roomInput" value="arena1" maxlength="20" placeholder="arena1" />
-        <span id="connStatus" style="font-size:11px;color:var(--amber);white-space:nowrap">Офлайн-боты</span>
+        <span id="connStatus" style="font-size:12px;color:var(--amber);white-space:nowrap">Офлайн-боты</span>
+      </div>
+      <div class="lobby-wrap" id="lobbyWrap">
+        <div class="lobby-head">
+          <span id="lobbyTitle">Активные комнаты</span>
+          <span id="lobbyCount" style="color:var(--cyan)">0</span>
+        </div>
+        <div class="lobby-list" id="lobbyList">
+          <div class="lobby-empty">Пока нет комнат — нажми «В БОЙ», чтобы создать первую.</div>
+        </div>
       </div>
 
       <div id="soloDiffSection">
@@ -919,19 +980,112 @@
       let run = null;
       let currentChoices = [];
 
-      // Multiplayer via Supabase Realtime Broadcast + Presence
-      let ws = null; // compatibility shim with .readyState / .send
+      // Multiplayer via Supabase Realtime Broadcast + Presence (strictly isolated per mode + room)
+      let ws = null;
       let myNetId = "p_" + Math.random().toString(36).slice(2, 10);
       let peers = new Map();
       let wsSendTimer = 0;
+      let currentNetMode = "";
+      let currentNetRoom = "";
+      let lobbyChannel = null;
+      let lobbyRooms = new Map(); // key: `${mode}:${room}` -> { mode, room, count, host }
+      const lobbyWrap = document.getElementById("lobbyWrap");
+      const lobbyList = document.getElementById("lobbyList");
+      const lobbyCount = document.getElementById("lobbyCount");
+      const lobbyTitle = document.getElementById("lobbyTitle");
+
+      function cleanRoomName(name) {
+        return String(name || "arena1").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 20) || "arena1";
+      }
+
+      function renderLobbyRooms() {
+        if (!lobbyWrap || !lobbyList) return;
+        const showLobby = selectedMode !== "solo";
+        lobbyWrap.classList.toggle("active", showLobby);
+        if (!showLobby) return;
+        lobbyTitle.textContent = selectedMode === "ffa" ? "Открытые PvP-комнаты" : "Открытые Кооп-комнаты";
+        const matching = [...lobbyRooms.values()].filter(r => r.mode === selectedMode).sort((a, b) => b.count - a.count);
+        lobbyCount.textContent = String(matching.length);
+        if (!getSupabase()) {
+          lobbyList.innerHTML = `<div class="lobby-empty">Подключи Supabase в «Аккаунт», чтобы видеть живые комнаты.</div>`;
+          return;
+        }
+        if (!matching.length) {
+          lobbyList.innerHTML = `<div class="lobby-empty">Активных комнат пока нет — нажми «В БОЙ», чтобы создать.</div>`;
+          return;
+        }
+        lobbyList.innerHTML = matching.map(r => `
+          <div class="lobby-item">
+            <div>
+              <div style="font-weight:800">${r.room}</div>
+              <div class="lobby-item-meta">👥 ${r.count} в игре · хост: ${r.host}</div>
+            </div>
+            <button type="button" class="lobby-join-btn" data-join-room="${r.room}">Войти</button>
+          </div>
+        `).join("");
+        lobbyList.querySelectorAll("[data-join-room]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            roomInput.value = btn.getAttribute("data-join-room");
+            startGame();
+          });
+        });
+      }
+
+      function ensureLobby() {
+        const client = getSupabase();
+        if (!client || lobbyChannel) { renderLobbyRooms(); return; }
+        try {
+          lobbyChannel = client.channel("iskra:lobby:v2", {
+            config: { presence: { key: myNetId } }
+          });
+          lobbyChannel.on("presence", { event: "sync" }, () => {
+            const st = lobbyChannel.presenceState();
+            const map = new Map();
+            Object.values(st).forEach(arr => {
+              if (!arr || !arr.length) return;
+              const meta = arr[0];
+              if (!meta || !meta.inMatch || !meta.mode || !meta.room) return;
+              const k = `${meta.mode}:${meta.room}`;
+              const entry = map.get(k) || { mode: meta.mode, room: meta.room, count: 0, host: meta.name || "Игрок" };
+              entry.count++;
+              map.set(k, entry);
+            });
+            lobbyRooms = map;
+            renderLobbyRooms();
+          });
+          lobbyChannel.subscribe((status) => {
+            if (status === "SUBSCRIBED") {
+              updateLobbyPresence(false);
+              renderLobbyRooms();
+            }
+          });
+        } catch (_) {}
+      }
+
+      function updateLobbyPresence(inMatch) {
+        if (!lobbyChannel) return;
+        try {
+          if (inMatch && currentNetMode && currentNetRoom) {
+            lobbyChannel.track({ inMatch: true, mode: currentNetMode, room: currentNetRoom, name: auth.username || "Гость" });
+          } else {
+            lobbyChannel.untrack();
+          }
+        } catch (_) {}
+      }
 
       function disconnectWS() {
-        if (sbChannel && sb) {
-          try { sb.removeChannel(sbChannel); } catch (_) {}
-        }
+        const oldCh = sbChannel;
         sbChannel = null;
         ws = null;
+        currentNetMode = "";
+        currentNetRoom = "";
         peers.clear();
+        updateLobbyPresence(false);
+        if (oldCh) {
+          try { oldCh.untrack(); } catch (_) {}
+          try { oldCh.unsubscribe(); } catch (_) {}
+          if (sb) { try { sb.removeChannel(oldCh); } catch (_) {} }
+        }
       }
 
       function connectWS(mode, roomName) {
@@ -942,23 +1096,31 @@
           connStatus.style.color = "var(--amber)";
           return;
         }
-        const safeRoom = String(roomName || "arena1").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 20) || "arena1";
+        const safeRoom = cleanRoomName(roomName);
+        currentNetMode = mode;
+        currentNetRoom = safeRoom;
         connStatus.textContent = "Подключение...";
         connStatus.style.color = "var(--blue)";
         try {
-          sbChannel = client.channel(`iskra:${mode}:${safeRoom}`, {
+          sbChannel = client.channel(`iskra:v2:${mode}:${safeRoom}`, {
             config: { broadcast: { self: false }, presence: { key: myNetId } }
           });
 
           sbChannel.on("presence", { event: "sync" }, () => {
+            if (!sbChannel) return;
             const stateMap = sbChannel.presenceState();
             const activeIds = new Set();
             Object.entries(stateMap).forEach(([id, arr]) => {
               if (id === myNetId || !arr || !arr.length) return;
-              activeIds.add(id);
               const meta = arr[0];
+              if (meta.mode && meta.mode !== currentNetMode) return;
+              activeIds.add(id);
               if (!peers.has(id)) {
-                peers.set(id, { id, name: meta.name || "Игрок", skin: meta.skin || "cyan", prestige: meta.prestige || 0, x: 0, y: 0, hp: 100, maxHp: 100, kills: 0, alive: true });
+                peers.set(id, {
+                  id, mode: currentNetMode, name: meta.name || "Игрок", skin: meta.skin || "cyan",
+                  prestige: meta.prestige || 0, x: 0, y: 0, tx: 0, ty: 0,
+                  hp: 100, maxHp: 100, kills: 0, alive: false, hasState: false, lastSeen: 0
+                });
               }
             });
             for (const id of [...peers.keys()]) {
@@ -967,40 +1129,85 @@
           });
 
           sbChannel.on("broadcast", { event: "msg" }, ({ payload }) => {
-            if (!payload || payload.id === myNetId) return;
+            if (!payload || payload.id === myNetId || !run) return;
+            // Strict mode & room isolation: never leak peers across modes or rooms
+            if (payload.mode !== run.mode || payload.room !== currentNetRoom) return;
+
+            const now = performance.now();
             if (payload.type === "state") {
-              const pr = peers.get(payload.id) || { id: payload.id, name: payload.name || "Игрок", skin: payload.skin || "cyan", prestige: payload.prestige || 0 };
-              Object.assign(pr, { x: payload.x, y: payload.y, hp: payload.hp, maxHp: payload.maxHp, kills: payload.kills, alive: payload.alive });
+              let pr = peers.get(payload.id);
+              if (!pr) {
+                pr = {
+                  id: payload.id, mode: payload.mode, name: payload.name || "Игрок",
+                  skin: payload.skin || "cyan", prestige: payload.prestige || 0,
+                  x: payload.x, y: payload.y, tx: payload.x, ty: payload.y,
+                  hp: payload.hp, maxHp: payload.maxHp, kills: payload.kills || 0,
+                  alive: !!payload.alive, hasState: true, lastSeen: now
+                };
+              } else {
+                pr.name = payload.name || pr.name;
+                pr.skin = payload.skin || pr.skin;
+                pr.prestige = payload.prestige ?? pr.prestige;
+                if (!pr.hasState) { pr.x = payload.x; pr.y = payload.y; }
+                pr.tx = payload.x;
+                pr.ty = payload.y;
+                pr.hp = payload.hp;
+                pr.maxHp = payload.maxHp || 100;
+                pr.kills = payload.kills || 0;
+                pr.alive = !!payload.alive;
+                pr.hasState = true;
+                pr.lastSeen = now;
+              }
               peers.set(payload.id, pr);
-            } else if (payload.type === "shoot" && run) {
+            } else if (payload.type === "shoot") {
               const pr = peers.get(payload.id);
-              run.netBullets.push({ ownerId: payload.id, ownerName: pr ? pr.name : "Игрок", isEnemy: run.mode === "ffa", x: payload.x, y: payload.y, vx: payload.vx, vy: payload.vy, r: 6, dmg: payload.dmg, color: payload.color, life: 1.3 });
-            } else if (payload.type === "hit" && payload.targetId === myNetId && run && run.mode === "ffa") {
-              hitPlayer(payload.dmg, payload.fromName || "Соперник");
+              run.netBullets.push({
+                ownerId: payload.id, ownerName: pr ? pr.name : (payload.name || "Игрок"),
+                isEnemy: run.mode === "ffa", x: payload.x, y: payload.y,
+                vx: payload.vx, vy: payload.vy, r: 6, dmg: payload.dmg || 14,
+                color: payload.color || "#38f9d7", life: 1.35
+              });
+            } else if (payload.type === "hit" && payload.targetId === myNetId && run.mode === "ffa") {
+              hitPlayer(payload.dmg || 12, payload.fromName || "Соперник", payload.fromId || "");
             } else if (payload.type === "kill") {
-              showToast(`${payload.killer} ⚔ ${payload.victim}`, 1500);
+              if (payload.killerId && payload.killerId === myNetId && run.mode === "ffa") {
+                run.kills++;
+                earnStars(4, false, false);
+                showToast(`Ты выбил ${payload.victim}! +4 ★`, 1600);
+              } else {
+                showToast(`${payload.killer} ⚔ ${payload.victim}`, 1500);
+              }
             }
           });
 
           sbChannel.subscribe(async (status) => {
+            if (!sbChannel || currentNetMode !== mode || currentNetRoom !== safeRoom) return;
             if (status === "SUBSCRIBED") {
               connStatus.textContent = "Онлайн ✓";
               connStatus.style.color = "var(--green)";
               ws = {
                 readyState: 1,
                 send(raw) {
+                  if (!sbChannel || !run) return;
                   try {
                     const obj = JSON.parse(raw);
                     obj.id = myNetId;
+                    obj.mode = currentNetMode;
+                    obj.room = currentNetRoom;
                     obj.name = auth.username || "Гость";
                     obj.skin = save.skin;
                     obj.prestige = save.prestige;
-                    if (obj.type === "hit") obj.fromName = obj.name;
+                    if (obj.type === "hit") {
+                      obj.fromId = myNetId;
+                      obj.fromName = obj.name;
+                    }
                     sbChannel.send({ type: "broadcast", event: "msg", payload: obj });
                   } catch (_) {}
                 }
               };
-              await sbChannel.track({ name: auth.username || "Гость", skin: save.skin, prestige: save.prestige });
+              await sbChannel.track({ mode: currentNetMode, room: currentNetRoom, name: auth.username || "Гость", skin: save.skin, prestige: save.prestige });
+              ensureLobby();
+              updateLobbyPresence(true);
             } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
               connStatus.textContent = "Офлайн-боты";
               connStatus.style.color = "var(--amber)";
@@ -1090,7 +1297,7 @@
         document.querySelectorAll(".mode-card").forEach(el => {
           el.classList.toggle("active", el.dataset.mode === selectedMode);
         });
-        roomRow.classList.toggle("active", selectedMode !== "solo");
+        roomRow.classList.toggle("active", selectedMode !== "solo"); ensureLobby(); renderLobbyRooms();
         soloDiffSection.style.display = selectedMode === "ffa" ? "none" : "block";
       }
 
@@ -1893,7 +2100,7 @@
         if (leveled && state === "playing" && run.mode !== "ffa") openLevelUp();
       }
 
-      function hitPlayer(rawDmg, attackerName = "") {
+      function hitPlayer(rawDmg, attackerName = "", attackerId = "") {
         const p = run.player;
         if (p.invuln > 0) return;
         const dmg = Math.max(5, Math.round(rawDmg * (1 - p.armor)));
@@ -1907,7 +2114,7 @@
             p.x = Math.cos(a) * 260; p.y = Math.sin(a) * 260;
             p.invuln = 1.4;
             showToast(attackerName ? `Тебя выбил ${attackerName}! Возрождение!` : "Возрождение!", 1600);
-            if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "kill", killer: attackerName || "Враг", victim: auth.username || "Игрок" }));
+            if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "kill", killerId: attackerId || "", killer: attackerName || "Враг", victim: auth.username || "Игрок" }));
             return;
           }
           p.hp = 0; updateHUD();
@@ -2174,12 +2381,15 @@
                 remove = true; break;
               }
             }
-            if (!remove && ws && ws.readyState === 1) {
+            if (!remove && ws && ws.readyState === 1 && run.mode === "ffa") {
+              const nowHit = performance.now();
               for (const pr of peers.values()) {
-                if (!pr.alive || b.hitIds.has(pr)) continue;
-                if (Math.hypot(pr.x - b.x, pr.y - b.y) < 16 + b.r) {
-                  ws.send(JSON.stringify({ type: "hit", targetId: pr.id, dmg: Math.round(b.dmg * p.dmgMult * 0.65) }));
-                  addText(pr.x, pr.y - 18, "HIT!", "#ffd166");
+                if (!pr.alive || !pr.hasState || pr.mode !== run.mode || nowHit - pr.lastSeen > 4500 || b.hitIds.has(pr)) continue;
+                if (Math.hypot(pr.x - b.x, pr.y - b.y) < 18 + b.r) {
+                  const pvpDmg = Math.max(6, Math.round(b.dmg * p.dmgMult * 0.72));
+                  ws.send(JSON.stringify({ type: "hit", targetId: pr.id, dmg: pvpDmg }));
+                  addText(pr.x, pr.y - 22, `-${pvpDmg}`, "#ffd166");
+                  burst(pr.x, pr.y, "#ffd166", 6, 120);
                   remove = true; break;
                 }
               }
@@ -2188,11 +2398,29 @@
           if (remove) run.bullets.splice(i, 1);
         }
 
+        // Smooth interpolate remote peers & prune stale ghosts
+        const nowPeer = performance.now();
+        for (const pr of peers.values()) {
+          if (pr.hasState && nowPeer - pr.lastSeen < 4500) {
+            pr.x += (pr.tx - pr.x) * Math.min(1, dt * 16);
+            pr.y += (pr.ty - pr.y) * Math.min(1, dt * 16);
+          }
+        }
+
         // Net bullets (other online players)
         for (let i = run.netBullets.length - 1; i >= 0; i--) {
           const nb = run.netBullets[i];
           nb.x += nb.vx * dt; nb.y += nb.vy * dt; nb.life -= dt;
-          if (nb.life <= 0) run.netBullets.splice(i, 1);
+          let drop = nb.life <= 0;
+          if (!drop && run.mode === "coop") {
+            for (const e of run.enemies) {
+              if (Math.hypot(e.x - nb.x, e.y - nb.y) < e.r + nb.r) {
+                damageEnemy(e, nb.dmg || 14);
+                drop = true; break;
+              }
+            }
+          }
+          if (drop) run.netBullets.splice(i, 1);
         }
 
         // Enemy bullets
@@ -2423,9 +2651,10 @@
           ctx.restore();
         }
 
-        // Online Peers
+        // Online Peers (only show fresh, same-mode players with real state)
+        const nowDrawPeer = performance.now();
         for (const pr of peers.values()) {
-          if (!pr.alive) continue;
+          if (!pr.alive || !pr.hasState || pr.mode !== run.mode || nowDrawPeer - pr.lastSeen > 4500) continue;
           const psk = SKINS.find(s => s.id === pr.skin) || SKINS[0];
           ctx.save(); ctx.translate(pr.x, pr.y);
           if (psk.id === "eclipse") {
@@ -2434,8 +2663,15 @@
             ctx.fillStyle = psk.glow; ctx.shadowColor = psk.glow; ctx.shadowBlur = 16;
             ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
           }
-          ctx.shadowBlur = 0; ctx.fillStyle = "#fff"; ctx.font = "800 10px Inter, sans-serif"; ctx.textAlign = "center";
-          ctx.fillText(pr.prestige > 0 ? `★${pr.prestige} ${pr.name}` : pr.name, 0, -22);
+          ctx.shadowBlur = 0;
+          // HP bar above peer
+          const ratio = Math.max(0, Math.min(1, (pr.hp || 0) / Math.max(1, pr.maxHp || 100)));
+          ctx.fillStyle = "rgba(0,0,0,0.65)";
+          ctx.fillRect(-18, -26, 36, 5);
+          ctx.fillStyle = run.mode === "ffa" ? "#ff4d6d" : "#2ee59d";
+          ctx.fillRect(-18, -26, 36 * ratio, 5);
+          ctx.fillStyle = "#fff"; ctx.font = "800 11px Inter, sans-serif"; ctx.textAlign = "center";
+          ctx.fillText(pr.prestige > 0 ? `★${pr.prestige} ${pr.name}` : pr.name, 0, -32);
           ctx.restore();
         }
 
@@ -2641,7 +2877,26 @@
       document.getElementById("tabLb").addEventListener("click", () => { authTab = "lb"; renderAuthModal(); });
 
       refreshMenuStats();
+      // Hard-block pinch & double-tap zoom on mobile browsers
+      ["gesturestart", "gesturechange", "gestureend"].forEach(ev => {
+        document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+      });
+      document.addEventListener("touchmove", (e) => {
+        if (e.touches && e.touches.length > 1) e.preventDefault();
+      }, { passive: false });
+      let lastTouchEndTs = 0;
+      document.addEventListener("touchend", (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+        if (tag === "input" || tag === "textarea" || tag === "select") return;
+        const now = performance.now();
+        if (now - lastTouchEndTs <= 300) {
+          e.preventDefault();
+        }
+        lastTouchEndTs = now;
+      }, { passive: false });
+
       restoreSessionOnLoad();
+      ensureLobby();
       requestAnimationFrame(loop);
     })();
   </script>
