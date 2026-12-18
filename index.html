@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ИСКРА — Соло · PvP · Кооп Неон-Рогалик</title>
+  <title>ИСКРА</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338f9d7'/%3E%3Cstop offset='55%25' stop-color='%2358a6ff'/%3E%3Cstop offset='100%25' stop-color='%23b388ff'/%3E%3C/linearGradient%3E%3CradialGradient id='r' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%2338f9d7' stop-opacity='0.45'/%3E%3Cstop offset='100%25' stop-color='%23070b14' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23070b14'/%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%2338f9d7' stroke-opacity='0.38' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='26' fill='url(%23r)'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2358a6ff' stroke-opacity='0.32' stroke-width='1.5' stroke-dasharray='6 5'/%3E%3Cpath d='M32 7 L38.5 25.5 L57 32 L38.5 38.5 L32 57 L25.5 38.5 L7 32 L25.5 25.5 Z' fill='url(%23g)'/%3E%3Cpath d='M32 16 L35.2 28.8 L48 32 L35.2 35.2 L32 48 L28.8 35.2 L16 32 L28.8 28.8 Z' fill='%23ffffff' fill-opacity='0.88'/%3E%3Ccircle cx='32' cy='32' r='4.2' fill='%23ffd166'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338f9d7'/%3E%3Cstop offset='55%25' stop-color='%2358a6ff'/%3E%3Cstop offset='100%25' stop-color='%23b388ff'/%3E%3C/linearGradient%3E%3CradialGradient id='r' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%2338f9d7' stop-opacity='0.45'/%3E%3Cstop offset='100%25' stop-color='%23070b14' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23070b14'/%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%2338f9d7' stroke-opacity='0.38' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='26' fill='url(%23r)'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2358a6ff' stroke-opacity='0.32' stroke-width='1.5' stroke-dasharray='6 5'/%3E%3Cpath d='M32 7 L38.5 25.5 L57 32 L38.5 38.5 L32 57 L25.5 38.5 L7 32 L25.5 25.5 Z' fill='url(%23g)'/%3E%3Cpath d='M32 16 L35.2 28.8 L48 32 L35.2 35.2 L32 48 L28.8 35.2 L16 32 L28.8 28.8 Z' fill='%23ffffff' fill-opacity='0.88'/%3E%3Ccircle cx='32' cy='32' r='4.2' fill='%23ffd166'/%3E%3C/svg%3E" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
@@ -574,8 +576,8 @@
       const sbKeyInput = document.getElementById("sbKeyInput");
 
       // === ВСТАВЬ СЮДА СВОИ ДАННЫЕ ИЗ SUPABASE (Project Settings → API) ===
-      const SUPABASE_URL = "https://psfwgtnylhvmeezuyvps.supabase.co";      // например: "https://xxxxx.supabase.co"
-      const SUPABASE_ANON_KEY = "sb_publishable_g4xydh6dbSsGlAMPY30Hqw__jYGWMun"; // например: "eyJhbGciOiJIUzI1NiIs..." 
+      const SUPABASE_URL = "";      // например: "https://xxxxx.supabase.co"
+      const SUPABASE_ANON_KEY = ""; // например: "eyJhbGciOiJIUzI1NiIs..." 
       const authMsg = document.getElementById("authMsg");
 
       // Config & Catalogs
@@ -608,7 +610,7 @@
         { id: "gold", name: "Солярис", desc: "Чистая солнечная энергия", price: 130, core: "#fffdf0", glow: "#ffd166", trail: "#f59e0b" },
         { id: "violet", name: "Пустота", desc: "Неоновый аметист бездны", price: 220, core: "#faf5ff", glow: "#c084fc", trail: "#818cf8" },
         { id: "emerald", name: "Матрица", desc: "Цифровой изумрудный импульс", price: 320, core: "#f0fff4", glow: "#2ee59d", trail: "#00b4d8" },
-        { id: "eclipse", name: "Затмение", desc: "Легендарная чёрно-алая корона", price: 480, core: "#101422", glow: "#ff2a5f", trail: "#ffd166" }
+        { id: "eclipse", name: "Затмение", desc: "Чёрный диск с живой короной звезды", price: 480, core: "#000000", glow: "#fff4d6", trail: "#ffaa33" }
       ];
 
       const BIOMES = [
@@ -689,15 +691,27 @@
       let sb = null;
       let sbChannel = null;
 
+      function normalizeSbUrl(raw) {
+        return String(raw || "")
+          .trim()
+          .replace(/\/rest\/v1\/?$/i, "")
+          .replace(/\/+$/, "");
+      }
+
       function getSupabase() {
-        const url = (auth.sbUrl || SUPABASE_URL || "").trim();
+        const url = normalizeSbUrl(auth.sbUrl || SUPABASE_URL || "");
         const key = (auth.sbKey || SUPABASE_ANON_KEY || "").trim();
         if (!url || !key || !window.supabase || typeof window.supabase.createClient !== "function") return null;
+        if (window.__iskraSb && window.__iskraSb._iskraUrl === url && window.__iskraSb._iskraKey === key) {
+          sb = window.__iskraSb;
+          return sb;
+        }
         if (!sb || sb._iskraUrl !== url || sb._iskraKey !== key) {
           try {
             sb = window.supabase.createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } });
             sb._iskraUrl = url;
             sb._iskraKey = key;
+            window.__iskraSb = sb;
           } catch (_) {
             sb = null;
           }
@@ -1236,7 +1250,7 @@
             el.className = "shop-item" + (active ? " equipped" : "");
             el.innerHTML = `
               <div class="shop-item-top"><span style="display:flex;align-items:center;gap:7px">
-                <span style="width:14px;height:14px;border-radius:50%;background:${s.glow};box-shadow:0 0 10px ${s.glow};display:inline-block"></span>
+                <span style="width:14px;height:14px;border-radius:50%;background:${s.id === 'eclipse' ? '#000' : s.glow};border:${s.id === 'eclipse' ? '1.5px solid #fff6dc' : 'none'};box-shadow:${s.id === 'eclipse' ? '0 0 8px #ffd27d, 0 0 14px rgba(255,170,51,0.75), inset 0 0 2px #fff' : '0 0 10px ' + s.glow};display:inline-block"></span>
                 ${s.name}
               </span></div>
               <div class="shop-item-desc">${s.desc}</div>
@@ -1301,7 +1315,7 @@
       }
 
       async function submitAuth(isReg) {
-        if (sbUrlInput.value.trim()) auth.sbUrl = sbUrlInput.value.trim().replace(/\/$/, "");
+        if (sbUrlInput.value.trim()) auth.sbUrl = normalizeSbUrl(sbUrlInput.value);
         if (sbKeyInput.value.trim()) auth.sbKey = sbKeyInput.value.trim();
         safeWriteJson(AUTH_KEY, auth);
 
@@ -1334,6 +1348,10 @@
           if (result.error) throw result.error;
           const user = result.data?.user;
           if (!user) throw new Error("Не удалось получить профиль пользователя");
+
+          if (isReg && !result.data?.session) {
+            throw new Error("Аккаунт создан, но в Supabase включено подтверждение email (Confirm email). Выключи его в Authentication → Sign In / Providers → Email.");
+          }
 
           auth.userId = user.id;
           auth.username = user.user_metadata?.username || username;
@@ -2196,6 +2214,64 @@
       }
 
       // Render
+      function drawEclipseDisk(c, r, t) {
+        const pulse = 1 + Math.sin(t * 2.4) * 0.06;
+        // Soft wide solar corona halo
+        const halo = c.createRadialGradient(0, 0, r * 0.8, 0, 0, r * 2.85 * pulse);
+        halo.addColorStop(0, "rgba(255, 248, 226, 0.92)");
+        halo.addColorStop(0.2, "rgba(255, 210, 125, 0.58)");
+        halo.addColorStop(0.48, "rgba(255, 140, 45, 0.22)");
+        halo.addColorStop(1, "rgba(255, 120, 20, 0)");
+        c.fillStyle = halo;
+        c.beginPath(); c.arc(0, 0, r * 2.85 * pulse, 0, Math.PI * 2); c.fill();
+
+        // Subtle rotating solar streamers / flares
+        c.save();
+        c.rotate(t * 0.18);
+        const rays = 10;
+        for (let i = 0; i < rays; i++) {
+          const a = (i / rays) * Math.PI * 2;
+          const len = r * (1.75 + 0.55 * Math.sin(t * 1.7 + i * 1.9));
+          const spread = 0.24;
+          const rg = c.createRadialGradient(0, 0, r * 0.9, 0, 0, len);
+          rg.addColorStop(0, "rgba(255, 246, 214, 0.52)");
+          rg.addColorStop(0.5, "rgba(255, 185, 85, 0.18)");
+          rg.addColorStop(1, "rgba(255, 140, 40, 0)");
+          c.fillStyle = rg;
+          c.beginPath();
+          c.moveTo(Math.cos(a - spread) * r * 0.92, Math.sin(a - spread) * r * 0.92);
+          c.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+          c.lineTo(Math.cos(a + spread) * r * 0.92, Math.sin(a + spread) * r * 0.92);
+          c.closePath();
+          c.fill();
+        }
+        c.restore();
+
+        // Razor-thin blazing star rim
+        c.save();
+        c.strokeStyle = "#fff8e7";
+        c.shadowColor = "#ffcf70";
+        c.shadowBlur = 16;
+        c.lineWidth = 2.6;
+        c.beginPath(); c.arc(0, 0, r + 0.8, 0, Math.PI * 2); c.stroke();
+        c.restore();
+
+        // Pitch-black moon disk in the center
+        c.shadowBlur = 0;
+        c.fillStyle = "#000000";
+        c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
+
+        // Slowly moving "diamond ring" sparkle along the edge
+        const da = -0.65 + t * 0.22;
+        const dx = Math.cos(da) * (r + 0.6), dy = Math.sin(da) * (r + 0.6);
+        const glint = c.createRadialGradient(dx, dy, 0, dx, dy, r * 0.72);
+        glint.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+        glint.addColorStop(0.28, "rgba(255, 232, 168, 0.65)");
+        glint.addColorStop(1, "rgba(255, 190, 90, 0)");
+        c.fillStyle = glint;
+        c.beginPath(); c.arc(dx, dy, r * 0.72, 0, Math.PI * 2); c.fill();
+      }
+
       function render() {
         const biome = run ? BIOMES[Math.floor((run.wave - 1) / 4) % BIOMES.length] : BIOMES[0];
         ctx.fillStyle = biome.bg; ctx.fillRect(0, 0, vw, vh);
@@ -2282,8 +2358,12 @@
           if (!pr.alive) continue;
           const psk = SKINS.find(s => s.id === pr.skin) || SKINS[0];
           ctx.save(); ctx.translate(pr.x, pr.y);
-          ctx.fillStyle = psk.glow; ctx.shadowColor = psk.glow; ctx.shadowBlur = 16;
-          ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+          if (psk.id === "eclipse") {
+            drawEclipseDisk(ctx, 14, run.time);
+          } else {
+            ctx.fillStyle = psk.glow; ctx.shadowColor = psk.glow; ctx.shadowBlur = 16;
+            ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+          }
           ctx.shadowBlur = 0; ctx.fillStyle = "#fff"; ctx.font = "800 10px Inter, sans-serif"; ctx.textAlign = "center";
           ctx.fillText(pr.prestige > 0 ? `★${pr.prestige} ${pr.name}` : pr.name, 0, -22);
           ctx.restore();
@@ -2308,9 +2388,13 @@
         ctx.save(); ctx.translate(p.x, p.y);
         if (save.prestige > 0) { ctx.strokeStyle = "rgba(255,209,102,0.55)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, p.r + 9, 0, Math.PI * 2); ctx.stroke(); }
         if (p.invuln > 0 && Math.floor(p.invuln * 20) % 2 === 0) ctx.globalAlpha = 0.45;
-        ctx.fillStyle = skin.glow; ctx.shadowColor = skin.glow; ctx.shadowBlur = 20;
-        ctx.beginPath(); ctx.arc(0, 0, p.r + 3, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = skin.core; ctx.beginPath(); ctx.arc(0, 0, p.r - 3, 0, Math.PI * 2); ctx.fill();
+        if (skin.id === "eclipse") {
+          drawEclipseDisk(ctx, p.r, run.time);
+        } else {
+          ctx.fillStyle = skin.glow; ctx.shadowColor = skin.glow; ctx.shadowBlur = 20;
+          ctx.beginPath(); ctx.arc(0, 0, p.r + 3, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = skin.core; ctx.beginPath(); ctx.arc(0, 0, p.r - 3, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.restore();
 
         // Orbit blades
