@@ -1042,7 +1042,12 @@
       const leaveWaitRoomBtn = document.getElementById("leaveWaitRoomBtn");
 
       function cleanRoomName(name) {
-        return String(name || "arena1").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 20) || "arena1";
+        const raw = String(name || "arena1").trim().toLowerCase();
+        const ascii = raw.replace(/[^a-z0-9_-]/g, "").slice(0, 20);
+        if (ascii) return ascii;
+        let h = 0;
+        for (let i = 0; i < raw.length; i++) h = ((h << 5) - h + raw.charCodeAt(i)) | 0;
+        return "r" + Math.abs(h).toString(36).slice(0, 8);
       }
 
       function getRoomParticipants() {
@@ -1268,9 +1273,15 @@
             lobbyBroadcastRooms.delete(`${payload.mode}:${payload.room}`);
             renderLobbyRooms();
           });
+          lobbyChannel.on("broadcast", { event: "room_who" }, () => {
+            if (currentNetMode && currentNetRoom && (inWaitingRoom || state === "playing" || state === "pause")) {
+              broadcastLobbyAnnounce(true);
+            }
+          });
           lobbyChannel.subscribe((status) => {
             if (status === "SUBSCRIBED") {
               lobbyReady = true;
+              try { lobbyChannel.send({ type: "broadcast", event: "room_who", payload: { id: myNetId } }); } catch (_) {}
               if (currentNetMode && currentNetRoom && (inWaitingRoom || state === "playing" || state === "pause")) {
                 updateLobbyPresence(true);
               }
@@ -1473,6 +1484,20 @@
                   name: e.n || "", shootCd: 99, flash: 0
                 }));
               }
+              if (Array.isArray(payload.gems)) {
+                run.gems = payload.gems.map(g => ({ x: g.x, y: g.y, val: g.v || 0, kind: g.k || "xp", big: !!g.b }));
+              }
+              if (Array.isArray(payload.pickups)) {
+                run.pickups = payload.pickups.map(pk => ({ x: pk.x, y: pk.y, kind: pk.k || "med", life: pk.l || 10 }));
+              }
+            } else if (payload.type === "ffa_bots" && run.mode === "ffa" && !isRoomHost() && Array.isArray(payload.bots)) {
+              run.bots = payload.bots.map(b => ({
+                name: b.n || "Бот", x: b.x, y: b.y, vx: 0, vy: 0, hp: b.hp, maxHp: b.m || 100,
+                color: b.c || "#58a6ff", kills: b.k || 0, respawn: b.a ? 0 : 1, shootCd: 99, r: 13
+              }));
+            } else if (payload.type === "coop_team_xp" && run.mode === "coop" && !run.spectating && run.player.hp > 0) {
+              if (payload.kind === "star") { earnStars(1, false, true); addText(run.player.x, run.player.y - 20, "+★", "#ffd166"); }
+              else grantXp(Number(payload.val) || 4);
             } else if (payload.type === "coop_dmg" && run.mode === "coop" && isRoomHost()) {
               const target = run.enemies.find(e => e.id === payload.eid);
               if (target) damageEnemy(target, payload.dmg || 14);
@@ -1504,7 +1529,7 @@
             if (status === "SUBSCRIBED") {
               connStatus.textContent = "Онлайн ✓";
               connStatus.style.color = "var(--green)";
-              waitConnBadge.textContent = "Онлайн ✓ (Supabase Realtime)";
+              waitConnBadge.textContent = `Онлайн ✓ · ${currentNetMode}:${currentNetRoom}`;
               waitConnBadge.style.color = "var(--green)";
               ws = {
                 readyState: 1,
@@ -1645,7 +1670,7 @@
         document.querySelectorAll(".mode-card").forEach(el => {
           el.classList.toggle("active", el.dataset.mode === selectedMode);
         });
-        roomRow.classList.toggle("active", selectedMode !== "solo"); ensureLobby(); renderLobbyRooms();
+        roomRow.classList.toggle("active", selectedMode !== "solo"); ensureLobby(); if (lobbyChannel && lobbyReady && selectedMode !== "solo") { try { lobbyChannel.send({ type: "broadcast", event: "room_who", payload: { id: myNetId } }); } catch (_) {} } renderLobbyRooms();
         soloDiffSection.style.display = selectedMode === "ffa" ? "none" : "block";
       }
 
@@ -1688,7 +1713,8 @@
 
       function newRun() {
         const diff = getDiff();
-        const maxHp = 95 + save.meta.hp * 15;
+        const isFairPvp = mode === "ffa";
+        const maxHp = isFairPvp ? 120 : (95 + save.meta.hp * 15);
         const mode = selectedMode;
         run = {
           mode, diff,
@@ -1702,14 +1728,14 @@
             x: 0, y: 0, vx: 0, vy: 0, r: 13,
             hp: maxHp, maxHp, xp: 0, xpNeed: calcXpNeed(1), lvl: 1,
             invuln: 0, woundTimer: 0,
-            dashCd: 0, dashMaxCd: Math.max(1.6, 2.5 * (1 - save.meta.spd * 0.04)), dashCharges: 2, dashMaxCharges: 2, dashRecharge: 0,
+            dashCd: 0, dashMaxCd: isFairPvp ? 2.2 : Math.max(1.6, 2.5 * (1 - save.meta.spd * 0.04)), dashCharges: 2, dashMaxCharges: 2, dashRecharge: 0,
             dashTimer: 0, dashDx: 1, dashDy: 0, aimX: 1, aimY: 0,
-            dmgMult: (1 + save.meta.dmg * 0.09) * getPrestigeDmgBonus(),
+            dmgMult: isFairPvp ? 1.0 : (1 + save.meta.dmg * 0.09) * getPrestigeDmgBonus(),
             haste: 1,
-            speed: 232 * (1 + save.meta.spd * 0.05),
+            speed: isFairPvp ? 245 : 232 * (1 + save.meta.spd * 0.05),
             magnet: 96 * (1 + save.meta.mag * 0.28),
             xpMult: (1 + save.meta.xp * 0.12) * getPrestigeXpBonus(),
-            critChance: 0.07 + save.meta.crit * 0.05,
+            critChance: isFairPvp ? 0.08 : 0.07 + save.meta.crit * 0.05,
             armor: 0, regen: 0,
             weapons: { pulse: 1 }, passives: {},
             cd: { pulse: 0, chain: 0, rail: 0, mine: 0, trail: 0 },
@@ -2394,6 +2420,7 @@
       }
 
       function spawnEnemy(forcedType = null, customPos = null) {
+        if (run && run.mode === "coop" && ws && ws.readyState === 1 && !isRoomHost()) return;
         const p = run.player, w = run.wave, diff = run.diff;
         let x, y;
         if (customPos) { x = customPos.x; y = customPos.y; }
@@ -2600,6 +2627,23 @@
                   id: e.id || "", t: e.type, x: Math.round(e.x), y: Math.round(e.y),
                   hp: Math.round(e.hp), m: Math.round(e.maxHp || e.hp), r: e.r,
                   d: e.dmg, s: e.speed, c: e.color, b: !!e.isBoss, n: e.name || ""
+                })),
+                gems: run.gems.slice(0, 60).map(g => ({
+                  x: Math.round(g.x), y: Math.round(g.y), v: g.val || 0, k: g.kind || "xp", b: g.big ? 1 : 0
+                })),
+                pickups: run.pickups.slice(0, 12).map(pk => ({
+                  x: Math.round(pk.x), y: Math.round(pk.y), k: pk.kind || "med", l: Math.round(pk.life || 10)
+                }))
+              }));
+            }
+          } else if (run.mode === "ffa" && isRoomHost()) {
+            coopSyncTimer += dt;
+            if (coopSyncTimer >= 0.1) {
+              coopSyncTimer = 0;
+              ws.send(JSON.stringify({
+                type: "ffa_bots",
+                bots: run.bots.map(b => ({
+                  n: b.name, x: Math.round(b.x), y: Math.round(b.y), hp: Math.round(b.hp), m: Math.round(b.maxHp), c: b.color, k: b.kills || 0, a: b.respawn <= 0 ? 1 : 0
                 }))
               }));
             }
@@ -2720,7 +2764,7 @@
             const t = nearestEnemy(p.x, p.y, 650);
             if (t) {
               const ba = Math.atan2(t.y - p.y, t.x - p.x);
-              const cnt = run.mode === "ffa" ? 2 : lv >= 5 ? 6 : lv >= 3 ? 3 : lv >= 2 ? 2 : 1;
+              const cnt = run.mode === "ffa" ? 1 : lv >= 5 ? 6 : lv >= 3 ? 3 : lv >= 2 ? 2 : 1;
               for (let i = 0; i < cnt; i++) {
                 const a = ba + (cnt === 1 ? 0 : (i - (cnt - 1) / 2) * 0.13);
                 const vx = Math.cos(a) * 590, vy = Math.sin(a) * 590;
@@ -2955,6 +2999,9 @@
           if (dist < p.r + 13) {
             if (g.kind === "star") { earnStars(1, false, true); addText(p.x, p.y - 20, "+★", "#ffd166"); }
             else grantXp(g.val);
+            if (run.mode === "coop" && ws && ws.readyState === 1) {
+              ws.send(JSON.stringify({ type: "coop_team_xp", kind: g.kind || "xp", val: g.val || 4 }));
+            }
             audio.gem(); run.gems.splice(i, 1);
           }
         }
@@ -3068,11 +3115,26 @@
           ctx.beginPath(); ctx.arc(0, 0, run.arenaRadius, 0, Math.PI * 2); ctx.stroke();
         }
 
-        // Beacon
+        // Beacon (event: stand inside to capture for bonus stars/XP)
         if (run.beacon) {
-          const b = run.beacon; ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 3;
+          const b = run.beacon;
+          const pct = Math.max(0, Math.min(100, Math.round((b.progress || 0) * 100)));
+          ctx.save();
+          ctx.fillStyle = `rgba(255,209,102,${0.08 + (b.progress || 0) * 0.18})`;
+          ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "rgba(255,209,102,0.45)"; ctx.lineWidth = 2.5;
           ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
-          ctx.fillStyle = `rgba(255,209,102,${0.08 + b.progress * 0.16})`; ctx.fill();
+          // Progress arc
+          if (pct > 0) {
+            ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (pct / 100)); ctx.stroke();
+          }
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillStyle = "#ffe699"; ctx.font = "900 13px Inter, sans-serif";
+          ctx.fillText(`МАЯК · ${pct}%`, b.x, b.y - 7);
+          ctx.fillStyle = "rgba(255,235,180,0.8)"; ctx.font = "700 10px Inter, sans-serif";
+          ctx.fillText("СТОЙ ВНУТРИ", b.x, b.y + 10);
+          ctx.restore();
         }
 
         for (const pl of run.ePools) { ctx.fillStyle = "rgba(179,136,255,0.22)"; ctx.beginPath(); ctx.arc(pl.x, pl.y, pl.r, 0, Math.PI * 2); ctx.fill(); }
