@@ -392,42 +392,31 @@
     }
     .lobby-empty { font-size: 12px; color: var(--muted); padding: 8px 10px; border-radius: 10px; background: rgba(16, 26, 48, 0.45); text-align: center; }
 
-    /* Extra readability bump for phones */
-    @media (max-width: 720px), (pointer: coarse) and (max-width: 1024px) {
-      .modal { touch-action: pan-y; width: 97vw !important; padding: 24px 16px !important; }
-      .title { font-size: 46px !important; }
-      .subtitle { font-size: 17px !important; line-height: 1.45 !important; }
-      .bar-wrap { height: 28px !important; }
-      .bar-wrap.xp { height: 15px !important; }
-      .bar-label, .bar-text { font-size: 15px !important; font-weight: 800 !important; }
-      .chip { padding: 9px 13px !important; font-size: 16px !important; }
-      .icon-btn { width: 50px !important; height: 50px !important; font-size: 22px !important; }
-      .boss-name { font-size: 17px !important; }
-      .w-badge { padding: 9px 13px !important; font-size: 16px !important; }
-      .w-lvl { font-size: 14px !important; }
-      .toast { font-size: 17px !important; padding: 11px 20px !important; }
-      .stat-label { font-size: 14px !important; }
-      .stat-value { font-size: 25px !important; }
-      .section-label { font-size: 15px !important; }
-      .mode-card { padding: 16px 14px !important; }
-      .mode-card .mi { font-size: 26px !important; }
-      .mode-card .mn { font-size: 19px !important; }
-      .mode-card .md { font-size: 15px !important; }
-      .diff-btn { font-size: 16px !important; padding: 14px 8px !important; }
-      .diff-desc { font-size: 15px !important; }
-      .primary-btn { font-size: 20px !important; min-height: 60px !important; }
-      .secondary-btn { font-size: 17px !important; min-height: 54px !important; }
-      .card-title { font-size: 20px !important; }
-      .card-desc { font-size: 16px !important; }
-      .lobby-head { font-size: 15px !important; }
-      .lobby-item { font-size: 16px !important; padding: 12px 14px !important; }
-      .lobby-item-meta { font-size: 14px !important; }
-      .lobby-join-btn { font-size: 15px !important; padding: 10px 18px !important; }
-      .lobby-empty { font-size: 15px !important; padding: 12px !important; }
-      .field-input { font-size: 17px !important; padding: 12px 14px !important; }
-      .touch-hint { font-size: 15px !important; }
+    /* Balanced mobile sizing (zoom locked, comfortable touch targets) */
+    @media (max-width: 680px), (pointer: coarse) and (max-width: 900px) {
+      .modal { touch-action: pan-y; width: min(94vw, 520px); padding: 18px 14px; }
+      .title { font-size: 30px; }
+      .subtitle { font-size: 13px; }
+      .bar-wrap { height: 20px; }
+      .bar-wrap.xp { height: 10px; }
+      .bar-label, .bar-text { font-size: 11px; }
+      .chip { padding: 6px 10px; font-size: 12px; }
+      .icon-btn { width: 42px; height: 42px; font-size: 17px; }
+      .boss-name { font-size: 13px; }
+      .w-badge { padding: 6px 9px; font-size: 12px; }
+      .w-lvl { font-size: 10px; }
+      .toast { font-size: 13px; }
+      .dash-btn { width: 72px; height: 72px; min-height: 72px; }
+      .field-input { font-size: 16px; }
       .hud { touch-action: none; }
     }
+    .bot-cfg-row { display: none; align-items: center; justify-content: center; gap: 6px; margin: 4px 0 10px; flex-wrap: wrap; }
+    .bot-cfg-row.active { display: flex; }
+    .bot-cfg-btn {
+      min-width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border);
+      background: rgba(16, 26, 48, 0.85); color: var(--muted); font: 800 13px Inter, sans-serif; cursor: pointer;
+    }
+    .bot-cfg-btn.active { border-color: var(--cyan); background: rgba(56, 249, 215, 0.18); color: var(--cyan); }
   </style>
 </head>
 <body>
@@ -518,12 +507,12 @@
         <button class="mode-card ffa" data-mode="ffa">
           <span class="mi">⚔️</span>
           <span class="mn">PvP · Все против всех</span>
-          <span class="md">Онлайн-арена + боты-соперники</span>
+          <span class="md">Онлайн-арена + выбор ботов (0–4)</span>
         </button>
         <button class="mode-card coop" data-mode="coop">
           <span class="mi">🤝</span>
           <span class="mn">Кооп против ботов</span>
-          <span class="md">Команда (или союзные ИИ-боты)</span>
+          <span class="md">2–4 игрока, без ботов</span>
         </button>
       </div>
 
@@ -580,8 +569,16 @@
       <div class="title" style="font-size:28px">КОМНАТА ОЖИДАНИЯ</div>
       <div class="subtitle" id="waitRoomMeta">Режим · room</div>
       <div id="waitConnBadge" style="font-size:13px;font-weight:800;margin:6px 0 10px;color:var(--blue)">Подключение...</div>
-      <div class="lobby-list" id="waitPlayerList" style="max-height:220px;margin-bottom:12px"></div>
-      <div id="waitMinHint" style="font-size:13px;color:var(--amber);margin-bottom:12px;font-weight:700">Для старта нужно минимум 2 игрока</div>
+      <div class="lobby-list" id="waitPlayerList" style="max-height:220px;margin-bottom:10px"></div>
+      <div class="bot-cfg-row" id="pvpBotCfgRow">
+        <span style="font-size:12px;font-weight:800;color:var(--muted);margin-right:4px">Боты в PvP:</span>
+        <button type="button" class="bot-cfg-btn" data-bots="0">0</button>
+        <button type="button" class="bot-cfg-btn" data-bots="1">1</button>
+        <button type="button" class="bot-cfg-btn active" data-bots="2">2</button>
+        <button type="button" class="bot-cfg-btn" data-bots="3">3</button>
+        <button type="button" class="bot-cfg-btn" data-bots="4">4</button>
+      </div>
+      <div id="waitMinHint" style="font-size:13px;color:var(--amber);margin-bottom:12px;font-weight:700">Ждём подключения игроков...</div>
       <button class="primary-btn" id="hostStartMatchBtn" disabled style="opacity:0.55">▶ НАЧАТЬ МАТЧ</button>
       <div class="row-btns" style="margin-top:10px">
         <button class="secondary-btn" id="leaveWaitRoomBtn">Покинуть комнату</button>
@@ -641,14 +638,13 @@
     </div>
   </div>
 
-  <!-- Account / Auth / Leaderboard Overlay -->
+  <!-- Account / Auth Overlay (login & registration ONLY) -->
   <div class="overlay hidden" id="authOverlay">
-    <div class="modal" style="width:min(480px,100%)">
-      <h1 class="title" style="font-size:24px">АККАУНТ И ЛИДЕРЫ</h1>
+    <div class="modal" style="width:min(440px,100%)">
+      <h1 class="title" style="font-size:24px">АККАУНТ</h1>
       <div class="tabs">
         <button class="tab-btn active" id="tabLogin">Вход</button>
         <button class="tab-btn" id="tabReg">Регистрация</button>
-        <button class="tab-btn" id="tabLb">🏆 Топ</button>
       </div>
 
       <div id="authBody"></div>
@@ -662,13 +658,25 @@
           <label for="sbUrlInput">Project URL (Supabase)</label>
           <input class="field-input" id="sbUrlInput" placeholder="https://xxxx.supabase.co" />
           <label for="sbKeyInput">Anon / Publishable Key</label>
-          <input class="field-input" id="sbKeyInput" placeholder="eyJhbGciOiJIUzI1NiIs..." />
+          <input class="field-input" id="sbKeyInput" placeholder="sb_publishable_..." />
         </div>
       </details>
 
       <div class="row-btns">
         <button class="secondary-btn" id="logoutBtn" style="display:none">Выйти</button>
         <button class="secondary-btn" id="closeAuthBtn">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Standalone Leaderboard Overlay -->
+  <div class="overlay hidden" id="lbOverlay">
+    <div class="modal" style="width:min(520px,100%)">
+      <h1 class="title" style="font-size:24px">🏆 ТАБЛИЦА ЛИДЕРОВ</h1>
+      <div id="lbBody" style="margin:10px 0 14px"></div>
+      <div class="row-btns">
+        <button class="secondary-btn" id="refreshLbBtn">↻ Обновить</button>
+        <button class="secondary-btn" id="closeLbBtn">Закрыть</button>
       </div>
     </div>
   </div>
@@ -725,8 +733,8 @@
       const sbKeyInput = document.getElementById("sbKeyInput");
 
       // === ВСТАВЬ СЮДА СВОИ ДАННЫЕ ИЗ SUPABASE (Project Settings → API) ===
-          const SUPABASE_URL = "https://psfwgtnylhvmeezuyvps.supabase.co";      // например: "https://xxxxx.supabase.co"       
-          const SUPABASE_ANON_KEY = "sb_publishable_g4xydh6dbSsGlAMPY30Hqw__jYGWMun"; // например: "eyJhbGciOiJIUzI1NiIs..." 
+      const SUPABASE_URL = "https://psfwgtnylhvmeezuyvps.supabase.co";
+      const SUPABASE_ANON_KEY = "sb_publishable_g4xydh6dbSsGlAMPY30Hqw__jYGWMun"; 
       const authMsg = document.getElementById("authMsg");
 
       // Config & Catalogs
@@ -1062,15 +1070,37 @@
         return recomputeHost() === myNetId;
       }
 
+      let pvpBotCount = 2;
+      const pvpBotCfgRow = document.getElementById("pvpBotCfgRow");
+
+      function updatePvpBotUI() {
+        if (!pvpBotCfgRow) return;
+        pvpBotCfgRow.classList.toggle("active", inWaitingRoom && currentNetMode === "ffa");
+        pvpBotCfgRow.querySelectorAll("[data-bots]").forEach(b => {
+          b.classList.toggle("active", Number(b.getAttribute("data-bots")) === pvpBotCount);
+        });
+      }
+
+      if (pvpBotCfgRow) {
+        pvpBotCfgRow.querySelectorAll("[data-bots]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            pvpBotCount = Number(btn.getAttribute("data-bots")) || 0;
+            updatePvpBotUI();
+            if (ws && ws.readyState === 1) {
+              ws.send(JSON.stringify({ type: "room_cfg", botCount: pvpBotCount }));
+            }
+          });
+        });
+      }
+
       function syncBotsToRealPlayers() {
-        if (!run || run.mode === "solo") return;
-        const realCount = getRoomParticipants().length;
-        const maxSlots = 4;
-        const targetBots = Math.max(0, maxSlots - realCount);
+        if (!run) return;
+        if (run.mode !== "ffa") { run.bots = []; return; } // Coop & Solo: ZERO bots!
+        const targetBots = Math.max(0, Math.min(4, pvpBotCount));
         if (run.bots.length > targetBots) {
           run.bots.length = targetBots;
         } else if (run.bots.length < targetBots) {
-          const extras = spawnArenaBots(run.mode);
+          const extras = spawnArenaBots("ffa");
           while (run.bots.length < targetBots && extras.length) {
             run.bots.push(extras.shift());
           }
@@ -1096,23 +1126,23 @@
           </div>
         `).join("");
 
-        const enough = list.length >= 2;
-        if (amHost) {
-          hostStartMatchBtn.style.display = "block";
-          hostStartMatchBtn.disabled = !enough;
-          hostStartMatchBtn.style.opacity = enough ? "1" : "0.5";
-          hostStartMatchBtn.textContent = enough ? `▶ НАЧАТЬ МАТЧ (${list.length}/4)` : `Ждём ещё ${2 - list.length} игрока...`;
+        updatePvpBotUI();
+        const isCoop = currentNetMode === "coop";
+        const enough = isCoop ? (list.length >= 2 && list.length <= 4) : (list.length >= 1);
+        hostStartMatchBtn.style.display = "block";
+        hostStartMatchBtn.disabled = !enough;
+        hostStartMatchBtn.style.opacity = enough ? "1" : "0.5";
+        hostStartMatchBtn.textContent = enough
+          ? `▶ НАЧАТЬ МАТЧ (${list.length}/4)`
+          : `Ждём ещё ${2 - list.length} игрока...`;
+        if (isCoop) {
           waitMinHint.textContent = enough
-            ? `Боты заменят ${Math.max(0, 4 - list.length)} пустых слотов.`
-            : "Для запуска арены нужно минимум 2 игрока в комнате.";
-          waitMinHint.style.color = enough ? "var(--green)" : "var(--amber)";
+            ? `Кооп без ботов: ${list.length}/4 игроков. Любой может начать!`
+            : "Кооп без ботов: нужно от 2 до 4 игроков.";
         } else {
-          hostStartMatchBtn.style.display = "none";
-          waitMinHint.textContent = enough
-            ? "Ожидание запуска матча от хоста..."
-            : "Ждём подключения игроков и старта от хоста...";
-          waitMinHint.style.color = "var(--cyan)";
+          waitMinHint.textContent = `PvP · Игроков: ${list.length} · Ботов: ${pvpBotCount}. Любой может начать!`;
         }
+        waitMinHint.style.color = enough ? "var(--green)" : "var(--amber)";
       }
 
       function getMergedLobbyRooms() {
@@ -1282,7 +1312,8 @@
         }
       }
 
-      function launchOnlineMatch(rosterIds) {
+      function launchOnlineMatch(rosterIds, botCount) {
+        if (typeof botCount === "number") pvpBotCount = Math.max(0, Math.min(4, botCount));
         inWaitingRoom = false;
         roomPhase = "playing";
         hideAllOverlays();
@@ -1305,7 +1336,7 @@
       function enterWaitingRoom(mode, roomName) {
         const client = getSupabase();
         if (!client) {
-          showToast("Для онлайна подключи Supabase в «Аккаунт»", 2200);
+          showToast("Для онлайна впиши Project URL и Publishable Key в «Аккаунт» → ⚙️ Подключение Supabase", 3200);
           openAuth("login");
           return;
         }
@@ -1379,8 +1410,13 @@
             if (payload.mode !== currentNetMode || payload.room !== currentNetRoom) return;
 
             const now = performance.now();
+            if (payload.type === "room_cfg" && typeof payload.botCount === "number") {
+              pvpBotCount = Math.max(0, Math.min(4, payload.botCount));
+              if (inWaitingRoom) updatePvpBotUI();
+              return;
+            }
             if (payload.type === "match_start") {
-              launchOnlineMatch(payload.roster);
+              launchOnlineMatch(payload.roster, payload.botCount);
               return;
             }
             if (payload.type === "pause" && run) {
@@ -1499,14 +1535,16 @@
       }
 
       hostStartMatchBtn.addEventListener("click", () => {
-        if (!isRoomHost()) return;
         const list = getRoomParticipants();
-        if (list.length < 2) { showToast("Нужно минимум 2 игрока!"); return; }
+        if (currentNetMode === "coop" && list.length < 2) {
+          showToast("В Кооп нужно минимум 2 игрока!");
+          return;
+        }
         const roster = list.map(p => p.id);
         if (ws && ws.readyState === 1) {
-          ws.send(JSON.stringify({ type: "match_start", roster }));
+          ws.send(JSON.stringify({ type: "match_start", roster, botCount: pvpBotCount }));
         }
-        launchOnlineMatch(roster);
+        launchOnlineMatch(roster, pvpBotCount);
       });
 
       leaveWaitRoomBtn.addEventListener("click", () => {
@@ -1661,7 +1699,7 @@
             cd: { pulse: 0, chain: 0, rail: 0, mine: 0, trail: 0 },
             orbitAngle: 0, trailPoints: []
           },
-          bots: mode === "solo" ? [] : spawnArenaBots(mode),
+          bots: mode === "ffa" ? spawnArenaBots("ffa").slice(0, pvpBotCount) : [],
           enemies: [], bullets: [], eBullets: [], netBullets: [],
           gems: [], pickups: [], hazards: [], ePools: [],
           particles: [], texts: [], beams: [], mines: [], pools: [], afterimages: [], shockwaves: []
@@ -1682,7 +1720,7 @@
       }));
 
       function hideAllOverlays() {
-        [menuOverlay, roomWaitOverlay, levelUpOverlay, pauseOverlay, gameOverOverlay, shopOverlay, authOverlay].forEach(el => el.classList.add("hidden"));
+        [menuOverlay, roomWaitOverlay, levelUpOverlay, pauseOverlay, gameOverOverlay, shopOverlay, authOverlay, lbOverlay].forEach(el => el.classList.add("hidden"));
       }
 
       function startGame() {
@@ -1859,9 +1897,24 @@
         container.appendChild(list);
       }
 
-      // === ACCOUNT / AUTH / LEADERBOARD (Supabase) ===
+      // === ACCOUNT / AUTH & STANDALONE LEADERBOARD (Supabase) ===
+      const lbOverlay = document.getElementById("lbOverlay");
+      const lbBody = document.getElementById("lbBody");
+
+      function resetLocalSaveClean() {
+        save = normalizeSave(DEFAULT_SAVE);
+        safeWriteJson(SAVE_KEY, save);
+      }
+
+      function openLeaderboard() {
+        hideAllOverlays();
+        lbOverlay.classList.remove("hidden");
+        lbBody.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:8px">Загрузка таблицы лидеров...</div>`;
+        loadLeaderboard(lbBody);
+      }
+
       function openAuth(tab = "login") {
-        authTab = tab;
+        authTab = tab === "reg" ? "reg" : "login";
         authMsg.textContent = ""; authMsg.className = "auth-msg";
         sbUrlInput.value = auth.sbUrl || SUPABASE_URL || "";
         sbKeyInput.value = auth.sbKey || SUPABASE_ANON_KEY || "";
@@ -1873,22 +1926,13 @@
       function renderAuthModal() {
         document.getElementById("tabLogin").classList.toggle("active", authTab === "login");
         document.getElementById("tabReg").classList.toggle("active", authTab === "reg");
-        document.getElementById("tabLb").classList.toggle("active", authTab === "lb");
         document.getElementById("logoutBtn").style.display = auth.userId ? "block" : "none";
         const body = document.getElementById("authBody");
-        body.innerHTML = "";
-
-        if (authTab === "lb") {
-          body.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:8px">Загрузка таблицы лидеров...</div>`;
-          loadLeaderboard(body);
-          return;
-        }
-
         const isReg = authTab === "reg";
         body.innerHTML = `
           <div class="form-stack">
             <label>Имя игрока (3–20 символов)</label>
-            <input class="field-input" id="authUserInput" maxlength="20" placeholder="Например, NeonKing" value="${auth.username || ""}" />
+            <input class="field-input" id="authUserInput" maxlength="20" placeholder="Например, NeonKing" value="${isReg ? "" : (auth.username || "")}" />
             <label>Пароль (от 6 символов)</label>
             <input class="field-input" id="authPassInput" type="password" maxlength="64" placeholder="••••••••" />
             <button class="primary-btn" id="authSubmitBtn" style="margin-top:4px;padding:11px">
@@ -1941,19 +1985,28 @@
           auth.username = user.user_metadata?.username || username;
           safeWriteJson(AUTH_KEY, auth);
 
+          // Strict per-account isolation: NEVER inherit previous account's or guest's local progress!
           if (isReg) {
+            resetLocalSaveClean();
             await cloudSave();
           } else {
             const { data: prof } = await client.from("player_profiles").select("username, save").eq("id", user.id).maybeSingle();
-            if (prof && prof.save) {
+            if (prof && prof.save && typeof prof.save === "object") {
               save = normalizeSave(prof.save);
               safeWriteJson(SAVE_KEY, save);
+              if (prof.username) { auth.username = prof.username; safeWriteJson(AUTH_KEY, auth); }
+            } else {
+              resetLocalSaveClean();
+              await cloudSave();
             }
           }
-          authMsg.className = "auth-msg ok";
-          authMsg.textContent = `Успешно! Вы вошли как ${auth.username}.`;
-          renderAuthModal();
+
+          // Immediately redirect back to the main screen on successful login/register
+          hideAllOverlays();
           refreshMenuStats();
+          menuOverlay.classList.remove("hidden");
+          state = "menu";
+          showToast(isReg ? `Аккаунт ${auth.username} создан!` : `Добро пожаловать, ${auth.username}!`, 2000);
         } catch (err) {
           authMsg.className = "auth-msg err";
           authMsg.textContent = err?.message || "Ошибка входа в Supabase";
@@ -3209,7 +3262,7 @@
       document.getElementById("tabPrestige").addEventListener("click", () => { shopTab = "prestige"; prestigeConfirm = false; renderShop(); });
 
       document.getElementById("openAuthBtn").addEventListener("click", () => openAuth("login"));
-      document.getElementById("openLbBtn").addEventListener("click", () => openAuth("lb"));
+      document.getElementById("openLbBtn").addEventListener("click", openLeaderboard);
       document.getElementById("closeAuthBtn").addEventListener("click", () => {
         if (sbUrlInput.value.trim()) auth.sbUrl = normalizeSbUrl(sbUrlInput.value);
         if (sbKeyInput.value.trim()) auth.sbKey = sbKeyInput.value.trim();
@@ -3221,12 +3274,17 @@
         if (client) { try { await client.auth.signOut(); } catch (_) {} }
         auth.userId = ""; auth.username = "";
         safeWriteJson(AUTH_KEY, auth);
-        authMsg.className = "auth-msg ok"; authMsg.textContent = "Вы вышли из аккаунта.";
-        renderAuthModal(); refreshMenuStats();
+        resetLocalSaveClean();
+        hideAllOverlays();
+        refreshMenuStats();
+        menuOverlay.classList.remove("hidden");
+        state = "menu";
+        showToast("Вы вышли из аккаунта", 1600);
       });
       document.getElementById("tabLogin").addEventListener("click", () => { authTab = "login"; renderAuthModal(); });
       document.getElementById("tabReg").addEventListener("click", () => { authTab = "reg"; renderAuthModal(); });
-      document.getElementById("tabLb").addEventListener("click", () => { authTab = "lb"; renderAuthModal(); });
+      document.getElementById("refreshLbBtn").addEventListener("click", openLeaderboard);
+      document.getElementById("closeLbBtn").addEventListener("click", () => { lbOverlay.classList.add("hidden"); menuOverlay.classList.remove("hidden"); state = "menu"; });
 
       refreshMenuStats();
       // Hard-block pinch & double-tap zoom on mobile browsers
