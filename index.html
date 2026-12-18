@@ -48,7 +48,7 @@
       position: relative; height: 16px; border-radius: 999px;
       background: rgba(5, 10, 22, 0.86); border: 1px solid rgba(255, 255, 255, 0.16); overflow: hidden;
     }
-    .bar-wrap.xp { height: 11px; }
+    .bar-wrap.xp { height: 16px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
     .bar-fill { height: 100%; width: 100%; border-radius: 999px; transition: width 0.12s ease-out; }
     .bar-fill.hp { background: linear-gradient(90deg, #ff4d6d, #ff85a1); box-shadow: 0 0 12px rgba(255, 77, 109, 0.5); }
     .bar-fill.xp { background: linear-gradient(90deg, #38f9d7, #58a6ff); box-shadow: 0 0 10px rgba(56, 249, 215, 0.45); }
@@ -310,7 +310,7 @@
       .hud { padding: max(10px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); }
       .hud-left { min-width: 0; max-width: 64vw; gap: 8px; }
       .bar-wrap { height: 22px; border-radius: 11px; }
-      .bar-wrap.xp { height: 12px; }
+      .bar-wrap.xp { height: 16px; }
       .bar-label { font-size: 13px; font-weight: 800; }
       .bar-text { font-size: 12px; font-weight: 800; }
       .hud-right { gap: 8px; }
@@ -392,21 +392,21 @@
     }
     .lobby-empty { font-size: 12px; color: var(--muted); padding: 8px 10px; border-radius: 10px; background: rgba(16, 26, 48, 0.45); text-align: center; }
 
-    /* Balanced mobile sizing (zoom locked, comfortable touch targets) */
+    /* Balanced compact mobile sizing (zoom locked, readable XP bar) */
     @media (max-width: 680px), (pointer: coarse) and (max-width: 900px) {
-      .modal { touch-action: pan-y; width: min(94vw, 520px); padding: 18px 14px; }
-      .title { font-size: 30px; }
-      .subtitle { font-size: 13px; }
-      .bar-wrap { height: 20px; }
-      .bar-wrap.xp { height: 10px; }
-      .bar-label, .bar-text { font-size: 11px; }
-      .chip { padding: 6px 10px; font-size: 12px; }
-      .icon-btn { width: 42px; height: 42px; font-size: 17px; }
-      .boss-name { font-size: 13px; }
-      .w-badge { padding: 6px 9px; font-size: 12px; }
-      .w-lvl { font-size: 10px; }
-      .toast { font-size: 13px; }
-      .dash-btn { width: 72px; height: 72px; min-height: 72px; }
+      .modal { touch-action: pan-y; width: min(94vw, 480px); padding: 15px 12px; }
+      .title { font-size: 26px; }
+      .subtitle { font-size: 12px; }
+      .bar-wrap { height: 19px; }
+      .bar-wrap.xp { height: 16px; }
+      .bar-label, .bar-text { font-size: 10.5px; line-height: 1; }
+      .chip { padding: 5px 8px; font-size: 11px; }
+      .icon-btn { width: 38px; height: 38px; font-size: 15px; }
+      .boss-name { font-size: 12px; }
+      .w-badge { padding: 5px 8px; font-size: 11px; }
+      .w-lvl { font-size: 9.5px; }
+      .toast { font-size: 12px; }
+      .dash-btn { width: 64px; height: 64px; min-height: 64px; }
       .field-input { font-size: 16px; }
       .hud { touch-action: none; }
     }
@@ -561,6 +561,13 @@
         <button class="secondary-btn" id="rerollBtn">🎲 Реролл (2)</button>
       </div>
     </div>
+  </div>
+
+  <!-- Coop Spectator Bar -->
+  <div id="spectatorBar" style="display:none;position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:45;align-items:center;gap:10px;padding:10px 16px;border-radius:999px;background:rgba(10,16,32,0.92);border:1.5px solid rgba(56,249,215,0.45);box-shadow:0 10px 30px rgba(0,0,0,0.55);color:#eef3ff;font:700 13px Inter,sans-serif;white-space:nowrap">
+    <span id="spectatorLabel">👁 Зритель</span>
+    <button type="button" id="spectatorNextBtn" style="display:none;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#eef3ff;font:800 12px Inter,sans-serif;cursor:pointer">⇄</button>
+    <button type="button" id="spectatorLeaveBtn" style="padding:6px 12px;border-radius:999px;border:1px solid rgba(255,77,109,0.55);background:rgba(255,77,109,0.16);color:#ff4d6d;font:800 12px Inter,sans-serif;cursor:pointer">Выйти</button>
   </div>
 
   <!-- Pause Overlay -->
@@ -1347,6 +1354,7 @@
         state = "waiting";
         waitConnBadge.textContent = "Подключение к комнате...";
         waitConnBadge.style.color = "var(--blue)";
+        try { if (client.realtime && typeof client.realtime.connect === "function") client.realtime.connect(); } catch (_) {}
         connectWS(mode, roomName);
         renderWaitingRoom();
       }
@@ -1468,6 +1476,8 @@
             } else if (payload.type === "coop_dmg" && run.mode === "coop" && isRoomHost()) {
               const target = run.enemies.find(e => e.id === payload.eid);
               if (target) damageEnemy(target, payload.dmg || 14);
+            } else if (payload.type === "coop_xp" && run.mode === "coop" && !run.spectating && run.player.hp > 0) {
+              grantXp(Number(payload.val) || 4);
             } else if (payload.type === "shoot") {
               const pr = peers.get(payload.id);
               run.netBullets.push({
@@ -1519,11 +1529,17 @@
               await sbChannel.track({ mode: currentNetMode, room: currentNetRoom, name: auth.username || "Гость", skin: save.skin, prestige: save.prestige });
               updateLobbyPresence(true);
               if (inWaitingRoom) renderWaitingRoom();
-            } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-              connStatus.textContent = "Ошибка сети";
+            } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+              connStatus.textContent = `Сеть: ${status}`;
               connStatus.style.color = "var(--crimson)";
-              waitConnBadge.textContent = "Ошибка подключения к Realtime";
-              waitConnBadge.style.color = "var(--crimson)";
+              waitConnBadge.textContent = `Нет связи (${status}) — повтор через 2с...`;
+              waitConnBadge.style.color = "var(--amber)";
+              setTimeout(() => {
+                if (inWaitingRoom && currentNetMode === mode && currentNetRoom === safeRoom && !ws) {
+                  try { if (client.realtime && typeof client.realtime.connect === "function") client.realtime.connect(); } catch (_) {}
+                  connectWS(mode, safeRoom);
+                }
+              }, 2000);
             }
           });
         } catch (_) {
@@ -1681,7 +1697,7 @@
           bossCount: 0, nextBossAt: diff.bossEvery, nextEventAt: 28,
           activeEvent: null, spawnTimer: 0.35, hitstop: 0, rerolls: 2,
           combo: 0, comboTimer: 0, overdriveTimer: 0, pendingLevels: 0,
-          beacon: null, saveTimer: 0, arenaRadius: 560,
+          beacon: null, saveTimer: 0, arenaRadius: 560, spectating: false, specTargetId: "",
           player: {
             x: 0, y: 0, vx: 0, vy: 0, r: 13,
             hp: maxHp, maxHp, xp: 0, xpNeed: calcXpNeed(1), lvl: 1,
@@ -1710,6 +1726,7 @@
         liveBoard.classList.toggle("active", mode !== "solo");
         eventBanner.classList.remove("active");
         bossBarWrap.classList.remove("active");
+        spectatorBar.style.display = "none";
         updateHUD();
         renderWeaponsHUD();
       }
@@ -1718,6 +1735,45 @@
         x: Math.random() * 2000 - 1000, y: Math.random() * 2000 - 1000,
         s: 0.8 + Math.random() * 1.9, a: 0.14 + Math.random() * 0.45
       }));
+
+      const spectatorBar = document.getElementById("spectatorBar");
+      const spectatorLabel = document.getElementById("spectatorLabel");
+      const spectatorNextBtn = document.getElementById("spectatorNextBtn");
+      const spectatorLeaveBtn = document.getElementById("spectatorLeaveBtn");
+
+      function getLivingCoopAllies() {
+        const now = performance.now();
+        return [...peers.values()].filter(pr => pr.alive && pr.hasState && pr.mode === "coop" && now - pr.lastSeen < 5000);
+      }
+
+      function updateSpectatorUI() {
+        if (!run || !run.spectating) {
+          spectatorBar.style.display = "none";
+          return;
+        }
+        const allies = getLivingCoopAllies();
+        if (!allies.length) {
+          spectatorBar.style.display = "none";
+          finishMatch("КОМАНДА ПАЛА", `Кооп · Волна ${run.wave} · ур. ${run.player.lvl}`);
+          return;
+        }
+        let target = allies.find(a => a.id === run.specTargetId) || allies[0];
+        run.specTargetId = target.id;
+        spectatorBar.style.display = "flex";
+        spectatorLabel.textContent = `👁 Зритель: ${target.name}`;
+        spectatorNextBtn.style.display = allies.length > 1 ? "inline-block" : "none";
+      }
+
+      spectatorNextBtn.addEventListener("click", () => {
+        if (!run || !run.spectating) return;
+        const allies = getLivingCoopAllies();
+        if (allies.length < 2) return;
+        const idx = allies.findIndex(a => a.id === run.specTargetId);
+        run.specTargetId = allies[(idx + 1) % allies.length].id;
+        updateSpectatorUI();
+      });
+
+      spectatorLeaveBtn.addEventListener("click", exitToMenu);
 
       function hideAllOverlays() {
         [menuOverlay, roomWaitOverlay, levelUpOverlay, pauseOverlay, gameOverOverlay, shopOverlay, authOverlay, lbOverlay].forEach(el => el.classList.add("hidden"));
@@ -2321,16 +2377,19 @@
             run.gems.push({ x: e.x + Math.cos(a) * 26, y: e.y + Math.sin(a) * 26, val: 14 + run.wave * 2, kind: i % 2 === 0 ? "star" : "xp", big: i % 2 !== 0 });
           }
           run.pickups.push({ x: e.x, y: e.y, kind: "med", life: 18 });
+          if (run.mode === "coop" && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_xp", val: 56 + run.wave * 8 }));
           return;
         }
         if (e.elite) {
           run.gems.push({ x: e.x - 8, y: e.y, val: 0, kind: "star" });
           run.gems.push({ x: e.x + 8, y: e.y, val: Math.round(e.xpVal * 2.4), kind: "xp", big: true });
           run.pickups.push({ x: e.x, y: e.y, kind: Math.random() < 0.4 ? "med" : Math.random() < 0.7 ? "magnet" : "overdrive", life: 16 });
+          if (run.mode === "coop" && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_xp", val: Math.round(e.xpVal * 2.4) }));
           return;
         }
         const dropStar = Math.random() < ((e.type === "tank" || e.type === "nest" ? 0.14 : 0.045) + Math.min(0.05, run.combo * 0.0015));
         run.gems.push({ x: e.x, y: e.y, val: e.xpVal, kind: dropStar ? "star" : "xp", big: e.type === "tank" || e.type === "nest" });
+        if (run.mode === "coop" && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_xp", val: e.xpVal || 5 }));
         if (Math.random() < 0.011) run.pickups.push({ x: e.x, y: e.y, kind: Math.random() < 0.45 ? "med" : "overdrive", life: 14 });
       }
 
@@ -2462,7 +2521,7 @@
 
       function hitPlayer(rawDmg, attackerName = "", attackerId = "") {
         const p = run.player;
-        if (p.invuln > 0) return;
+        if (p.invuln > 0 || run.spectating) return;
         const dmg = Math.max(5, Math.round(rawDmg * (1 - p.armor)));
         p.hp -= dmg; p.invuln = 0.28; p.woundTimer = 3.8;
         cam.shake = Math.max(cam.shake, 9); audio.hurt();
@@ -2478,7 +2537,22 @@
             return;
           }
           p.hp = 0; updateHUD();
-          finishMatch("ЗАБЕГ ОКОНЧЕН", `${run.mode === "coop" ? "Кооп" : run.diff.name} · Волна ${run.wave} · ур. ${p.lvl}`);
+          if (run.mode === "coop") {
+            const allies = getLivingCoopAllies();
+            if (allies.length > 0) {
+              run.spectating = true;
+              run.specTargetId = allies[0].id;
+              if (ws && ws.readyState === 1) {
+                ws.send(JSON.stringify({ type: "state", x: Math.round(p.x), y: Math.round(p.y), hp: 0, maxHp: p.maxHp, kills: run.kills, alive: false }));
+              }
+              showToast(`Ты выбыл — смотришь за ${allies[0].name}!`, 2200);
+              updateSpectatorUI();
+              return;
+            }
+            finishMatch("КОМАНДА ПАЛА", `Кооп · Волна ${run.wave} · ур. ${p.lvl}`);
+            return;
+          }
+          finishMatch("ЗАБЕГ ОКОНЧЕН", `${run.diff.name} · Волна ${run.wave} · ур. ${p.lvl}`);
         }
       }
 
@@ -2566,8 +2640,18 @@
         p.trailPoints.push({ x: p.x, y: p.y, life: 0.22 });
         if (p.trailPoints.length > 16) p.trailPoints.shift();
         p.trailPoints.forEach(tp => tp.life -= dt);
-        cam.x += (p.x - cam.x) * Math.min(1, dt * 8);
-        cam.y += (p.y - cam.y) * Math.min(1, dt * 8);
+        if (run.spectating) {
+          const allies = getLivingCoopAllies();
+          const tgt = allies.find(a => a.id === run.specTargetId) || allies[0];
+          if (tgt) {
+            cam.x += (tgt.x - cam.x) * Math.min(1, dt * 8);
+            cam.y += (tgt.y - cam.y) * Math.min(1, dt * 8);
+          }
+          updateSpectatorUI();
+        } else {
+          cam.x += (p.x - cam.x) * Math.min(1, dt * 8);
+          cam.y += (p.y - cam.y) * Math.min(1, dt * 8);
+        }
         if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 32);
 
         if (p.woundTimer > 0) p.woundTimer = Math.max(0, p.woundTimer - dt);
@@ -3070,8 +3154,9 @@
         }
         ctx.globalAlpha = 1;
 
-        // Player
+        // Player (hidden while spectating in Coop)
         const p = run.player, skin = getSkin();
+        if (!run.spectating) {
         ctx.save(); ctx.translate(p.x, p.y);
         if (save.prestige > 0) { ctx.strokeStyle = "rgba(255,209,102,0.55)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, p.r + 9, 0, Math.PI * 2); ctx.stroke(); }
         if (p.invuln > 0 && Math.floor(p.invuln * 20) % 2 === 0) ctx.globalAlpha = 0.45;
@@ -3083,6 +3168,7 @@
           ctx.fillStyle = skin.core; ctx.beginPath(); ctx.arc(0, 0, p.r - 3, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
+        }
 
         // Orbit blades
         if (p.weapons.orbit) {
@@ -3304,6 +3390,19 @@
         }
         lastTouchEndTs = now;
       }, { passive: false });
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          const client = getSupabase();
+          try { if (client && client.realtime && typeof client.realtime.connect === "function") client.realtime.connect(); } catch (_) {}
+          if (selectedMode !== "solo") ensureLobby();
+        }
+      });
+      window.addEventListener("pageshow", () => {
+        const client = getSupabase();
+        try { if (client && client.realtime && typeof client.realtime.connect === "function") client.realtime.connect(); } catch (_) {}
+        if (selectedMode !== "solo") ensureLobby();
+      });
 
       restoreSessionOnLoad();
       ensureLobby();
