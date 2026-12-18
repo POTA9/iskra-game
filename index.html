@@ -394,34 +394,38 @@
 
     /* Extra readability bump for phones */
     @media (max-width: 720px), (pointer: coarse) and (max-width: 1024px) {
-      .modal { touch-action: pan-y; width: 96vw !important; padding: 22px 16px !important; }
-      .title { font-size: 42px !important; }
-      .subtitle { font-size: 16px !important; }
-      .bar-wrap { height: 26px !important; }
-      .bar-wrap.xp { height: 14px !important; }
-      .bar-label, .bar-text { font-size: 14px !important; }
-      .chip { padding: 8px 12px !important; font-size: 15px !important; }
-      .icon-btn { width: 48px !important; height: 48px !important; font-size: 20px !important; }
-      .boss-name { font-size: 16px !important; }
-      .w-badge { padding: 8px 12px !important; font-size: 15px !important; }
-      .w-lvl { font-size: 13px !important; }
-      .toast { font-size: 16px !important; }
-      .stat-label { font-size: 13px !important; }
-      .stat-value { font-size: 23px !important; }
-      .section-label { font-size: 14px !important; }
-      .mode-card .mn { font-size: 17px !important; }
-      .mode-card .md { font-size: 14px !important; }
-      .diff-btn { font-size: 15px !important; padding: 13px 8px !important; }
-      .diff-desc { font-size: 14px !important; }
-      .primary-btn { font-size: 18px !important; min-height: 56px !important; }
-      .secondary-btn { font-size: 16px !important; min-height: 50px !important; }
-      .card-title { font-size: 19px !important; }
-      .card-desc { font-size: 15px !important; }
-      .lobby-item { font-size: 15px !important; padding: 11px 12px !important; }
-      .lobby-item-meta { font-size: 13px !important; }
-      .lobby-join-btn { font-size: 14px !important; padding: 9px 16px !important; }
-      .field-input { font-size: 16px !important; padding: 10px 12px !important; }
-      .touch-hint { font-size: 14px !important; }
+      .modal { touch-action: pan-y; width: 97vw !important; padding: 24px 16px !important; }
+      .title { font-size: 46px !important; }
+      .subtitle { font-size: 17px !important; line-height: 1.45 !important; }
+      .bar-wrap { height: 28px !important; }
+      .bar-wrap.xp { height: 15px !important; }
+      .bar-label, .bar-text { font-size: 15px !important; font-weight: 800 !important; }
+      .chip { padding: 9px 13px !important; font-size: 16px !important; }
+      .icon-btn { width: 50px !important; height: 50px !important; font-size: 22px !important; }
+      .boss-name { font-size: 17px !important; }
+      .w-badge { padding: 9px 13px !important; font-size: 16px !important; }
+      .w-lvl { font-size: 14px !important; }
+      .toast { font-size: 17px !important; padding: 11px 20px !important; }
+      .stat-label { font-size: 14px !important; }
+      .stat-value { font-size: 25px !important; }
+      .section-label { font-size: 15px !important; }
+      .mode-card { padding: 16px 14px !important; }
+      .mode-card .mi { font-size: 26px !important; }
+      .mode-card .mn { font-size: 19px !important; }
+      .mode-card .md { font-size: 15px !important; }
+      .diff-btn { font-size: 16px !important; padding: 14px 8px !important; }
+      .diff-desc { font-size: 15px !important; }
+      .primary-btn { font-size: 20px !important; min-height: 60px !important; }
+      .secondary-btn { font-size: 17px !important; min-height: 54px !important; }
+      .card-title { font-size: 20px !important; }
+      .card-desc { font-size: 16px !important; }
+      .lobby-head { font-size: 15px !important; }
+      .lobby-item { font-size: 16px !important; padding: 12px 14px !important; }
+      .lobby-item-meta { font-size: 14px !important; }
+      .lobby-join-btn { font-size: 15px !important; padding: 10px 18px !important; }
+      .lobby-empty { font-size: 15px !important; padding: 12px !important; }
+      .field-input { font-size: 17px !important; padding: 12px 14px !important; }
+      .touch-hint { font-size: 15px !important; }
       .hud { touch-action: none; }
     }
   </style>
@@ -980,15 +984,19 @@
       let run = null;
       let currentChoices = [];
 
-      // Multiplayer via Supabase Realtime Broadcast + Presence (strictly isolated per mode + room)
+      // Multiplayer via Supabase Realtime Broadcast + Presence (instant lobby + Coop host sync)
       let ws = null;
-      let myNetId = "p_" + Math.random().toString(36).slice(2, 10);
+      let myNetId = "p_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36).slice(-3);
       let peers = new Map();
       let wsSendTimer = 0;
+      let coopSyncTimer = 0;
+      let lobbyBeatTimer = 0;
       let currentNetMode = "";
       let currentNetRoom = "";
       let lobbyChannel = null;
-      let lobbyRooms = new Map(); // key: `${mode}:${room}` -> { mode, room, count, host }
+      let lobbyReady = false;
+      let lobbyPresenceRooms = new Map();
+      let lobbyBroadcastRooms = new Map(); // instant fallback updated by broadcast heartbeats
       const lobbyWrap = document.getElementById("lobbyWrap");
       const lobbyList = document.getElementById("lobbyList");
       const lobbyCount = document.getElementById("lobbyCount");
@@ -998,13 +1006,41 @@
         return String(name || "arena1").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 20) || "arena1";
       }
 
+      function isRoomHost() {
+        const ids = [myNetId];
+        const now = performance.now();
+        for (const pr of peers.values()) {
+          if (pr.hasState && now - pr.lastSeen < 4500) ids.push(pr.id);
+        }
+        ids.sort();
+        return ids[0] === myNetId;
+      }
+
+      function getMergedLobbyRooms() {
+        const now = Date.now();
+        const merged = new Map();
+        for (const [k, r] of lobbyPresenceRooms.entries()) merged.set(k, { ...r });
+        for (const [k, r] of lobbyBroadcastRooms.entries()) {
+          if (now - r.ts > 7500) { lobbyBroadcastRooms.delete(k); continue; }
+          if (!merged.has(k)) {
+            merged.set(k, { mode: r.mode, room: r.room, count: r.count || 1, host: r.host || "Игрок" });
+          } else {
+            const cur = merged.get(k);
+            cur.count = Math.max(cur.count, r.count || 1);
+            merged.set(k, cur);
+          }
+        }
+        return merged;
+      }
+
       function renderLobbyRooms() {
         if (!lobbyWrap || !lobbyList) return;
         const showLobby = selectedMode !== "solo";
         lobbyWrap.classList.toggle("active", showLobby);
         if (!showLobby) return;
         lobbyTitle.textContent = selectedMode === "ffa" ? "Открытые PvP-комнаты" : "Открытые Кооп-комнаты";
-        const matching = [...lobbyRooms.values()].filter(r => r.mode === selectedMode).sort((a, b) => b.count - a.count);
+        const merged = getMergedLobbyRooms();
+        const matching = [...merged.values()].filter(r => r.mode === selectedMode).sort((a, b) => b.count - a.count);
         lobbyCount.textContent = String(matching.length);
         if (!getSupabase()) {
           lobbyList.innerHTML = `<div class="lobby-empty">Подключи Supabase в «Аккаунт», чтобы видеть живые комнаты.</div>`;
@@ -1031,12 +1067,37 @@
         });
       }
 
+      function broadcastLobbyAnnounce(active) {
+        if (!lobbyChannel || !lobbyReady) return;
+        try {
+          if (active && currentNetMode && currentNetRoom) {
+            lobbyChannel.send({
+              type: "broadcast",
+              event: "room_pulse",
+              payload: {
+                id: myNetId,
+                mode: currentNetMode,
+                room: currentNetRoom,
+                host: auth.username || "Гость",
+                count: 1 + [...peers.values()].filter(pr => pr.hasState && performance.now() - pr.lastSeen < 4500).length
+              }
+            });
+          } else if (!active && currentNetMode && currentNetRoom) {
+            lobbyChannel.send({
+              type: "broadcast",
+              event: "room_close",
+              payload: { id: myNetId, mode: currentNetMode, room: currentNetRoom }
+            });
+          }
+        } catch (_) {}
+      }
+
       function ensureLobby() {
         const client = getSupabase();
         if (!client || lobbyChannel) { renderLobbyRooms(); return; }
         try {
-          lobbyChannel = client.channel("iskra:lobby:v2", {
-            config: { presence: { key: myNetId } }
+          lobbyChannel = client.channel("iskra:lobby:v3", {
+            config: { broadcast: { self: false }, presence: { key: myNetId } }
           });
           lobbyChannel.on("presence", { event: "sync" }, () => {
             const st = lobbyChannel.presenceState();
@@ -1050,37 +1111,63 @@
               entry.count++;
               map.set(k, entry);
             });
-            lobbyRooms = map;
+            lobbyPresenceRooms = map;
+            renderLobbyRooms();
+          });
+          lobbyChannel.on("broadcast", { event: "room_pulse" }, ({ payload }) => {
+            if (!payload || !payload.mode || !payload.room) return;
+            const k = `${payload.mode}:${payload.room}`;
+            lobbyBroadcastRooms.set(k, {
+              mode: payload.mode, room: payload.room,
+              count: payload.count || 1, host: payload.host || "Игрок", ts: Date.now()
+            });
+            renderLobbyRooms();
+          });
+          lobbyChannel.on("broadcast", { event: "room_close" }, ({ payload }) => {
+            if (!payload || !payload.mode || !payload.room) return;
+            const k = `${payload.mode}:${payload.room}`;
+            lobbyBroadcastRooms.delete(k);
             renderLobbyRooms();
           });
           lobbyChannel.subscribe((status) => {
             if (status === "SUBSCRIBED") {
-              updateLobbyPresence(false);
+              lobbyReady = true;
+              if (currentNetMode && currentNetRoom && state === "playing") {
+                updateLobbyPresence(true);
+                broadcastLobbyAnnounce(true);
+              }
               renderLobbyRooms();
             }
           });
         } catch (_) {}
       }
 
+      // Periodically refresh lobby view so stale rooms expire automatically without changing tabs
+      setInterval(() => {
+        if (state === "menu" && selectedMode !== "solo") renderLobbyRooms();
+      }, 2000);
+
       function updateLobbyPresence(inMatch) {
-        if (!lobbyChannel) return;
+        if (!lobbyChannel || !lobbyReady) return;
         try {
           if (inMatch && currentNetMode && currentNetRoom) {
             lobbyChannel.track({ inMatch: true, mode: currentNetMode, room: currentNetRoom, name: auth.username || "Гость" });
+            broadcastLobbyAnnounce(true);
           } else {
+            broadcastLobbyAnnounce(false);
             lobbyChannel.untrack();
           }
         } catch (_) {}
       }
 
       function disconnectWS() {
+        updateLobbyPresence(false);
         const oldCh = sbChannel;
         sbChannel = null;
         ws = null;
         currentNetMode = "";
         currentNetRoom = "";
         peers.clear();
-        updateLobbyPresence(false);
         if (oldCh) {
           try { oldCh.untrack(); } catch (_) {}
           try { oldCh.unsubscribe(); } catch (_) {}
@@ -1101,8 +1188,9 @@
         currentNetRoom = safeRoom;
         connStatus.textContent = "Подключение...";
         connStatus.style.color = "var(--blue)";
+        ensureLobby();
         try {
-          sbChannel = client.channel(`iskra:v2:${mode}:${safeRoom}`, {
+          sbChannel = client.channel(`iskra:v3:${mode}:${safeRoom}`, {
             config: { broadcast: { self: false }, presence: { key: myNetId } }
           });
 
@@ -1130,7 +1218,6 @@
 
           sbChannel.on("broadcast", { event: "msg" }, ({ payload }) => {
             if (!payload || payload.id === myNetId || !run) return;
-            // Strict mode & room isolation: never leak peers across modes or rooms
             if (payload.mode !== run.mode || payload.room !== currentNetRoom) return;
 
             const now = performance.now();
@@ -1149,16 +1236,26 @@
                 pr.skin = payload.skin || pr.skin;
                 pr.prestige = payload.prestige ?? pr.prestige;
                 if (!pr.hasState) { pr.x = payload.x; pr.y = payload.y; }
-                pr.tx = payload.x;
-                pr.ty = payload.y;
-                pr.hp = payload.hp;
-                pr.maxHp = payload.maxHp || 100;
+                pr.tx = payload.x; pr.ty = payload.y;
+                pr.hp = payload.hp; pr.maxHp = payload.maxHp || 100;
                 pr.kills = payload.kills || 0;
                 pr.alive = !!payload.alive;
-                pr.hasState = true;
-                pr.lastSeen = now;
+                pr.hasState = true; pr.lastSeen = now;
               }
               peers.set(payload.id, pr);
+            } else if (payload.type === "coop_world" && run.mode === "coop" && !isRoomHost()) {
+              if (typeof payload.wave === "number") run.wave = payload.wave;
+              if (Array.isArray(payload.enemies)) {
+                run.enemies = payload.enemies.map(e => ({
+                  id: e.id, type: e.t || "runner", x: e.x, y: e.y, vx: 0, vy: 0,
+                  r: e.r || 14, hp: e.hp, maxHp: e.m || e.hp, dmg: e.d || 12,
+                  speed: e.s || 80, color: e.c || "#ff5c8a", isBoss: !!e.b,
+                  name: e.n || "", shootCd: 99, flash: 0
+                }));
+              }
+            } else if (payload.type === "coop_dmg" && run.mode === "coop" && isRoomHost()) {
+              const target = run.enemies.find(e => e.id === payload.eid);
+              if (target) damageEnemy(target, payload.dmg || 14);
             } else if (payload.type === "shoot") {
               const pr = peers.get(payload.id);
               run.netBullets.push({
@@ -1206,7 +1303,6 @@
                 }
               };
               await sbChannel.track({ mode: currentNetMode, room: currentNetRoom, name: auth.username || "Гость", skin: save.skin, prestige: save.prestige });
-              ensureLobby();
               updateLobbyPresence(true);
             } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
               connStatus.textContent = "Офлайн-боты";
@@ -1949,7 +2045,7 @@
         audio.hit();
         if (e.type === "splitter") {
           for (let k = -1; k <= 1; k += 2) {
-            run.enemies.push({ type: "mini", x: e.x + k * 14, y: e.y, r: 8, hp: Math.max(14, e.maxHp * 0.28), maxHp: Math.max(14, e.maxHp * 0.28), speed: e.speed * 1.48, dmg: Math.max(10, Math.round(e.dmg * 0.72)), color: "#52b788", xpVal: Math.max(2, Math.round(e.xpVal * 0.5)), flash: 0 });
+            run.enemies.push({ id: Math.random().toString(36).slice(2, 8), type: "mini", x: e.x + k * 14, y: e.y, r: 8, hp: Math.max(14, e.maxHp * 0.28), maxHp: Math.max(14, e.maxHp * 0.28), speed: e.speed * 1.48, dmg: Math.max(10, Math.round(e.dmg * 0.72)), color: "#52b788", xpVal: Math.max(2, Math.round(e.xpVal * 0.5)), flash: 0 });
           }
         }
         if (isBoss) {
@@ -2143,12 +2239,32 @@
         run.saveTimer += dt;
         if (run.saveTimer >= 2.5) { run.saveTimer = 0; syncRunRecords(false); }
 
-        // WS state sync
+        // WS state sync (20Hz) + lobby heartbeat + Coop host world sync
         if (ws && ws.readyState === 1) {
           wsSendTimer += dt;
-          if (wsSendTimer >= 0.08) {
+          if (wsSendTimer >= 0.05) {
             wsSendTimer = 0;
             ws.send(JSON.stringify({ type: "state", x: Math.round(p.x), y: Math.round(p.y), hp: Math.round(p.hp), maxHp: p.maxHp, kills: run.kills, alive: p.hp > 0 }));
+          }
+          lobbyBeatTimer += dt;
+          if (lobbyBeatTimer >= 2.0) {
+            lobbyBeatTimer = 0;
+            broadcastLobbyAnnounce(true);
+          }
+          if (run.mode === "coop" && isRoomHost()) {
+            coopSyncTimer += dt;
+            if (coopSyncTimer >= 0.14) {
+              coopSyncTimer = 0;
+              ws.send(JSON.stringify({
+                type: "coop_world",
+                wave: run.wave,
+                enemies: run.enemies.slice(0, 45).map(e => ({
+                  id: e.id || "", t: e.type, x: Math.round(e.x), y: Math.round(e.y),
+                  hp: Math.round(e.hp), m: Math.round(e.maxHp || e.hp), r: e.r,
+                  d: e.dmg, s: e.speed, c: e.color, b: !!e.isBoss, n: e.name || ""
+                }))
+              }));
+            }
           }
         }
 
@@ -2415,7 +2531,8 @@
           if (!drop && run.mode === "coop") {
             for (const e of run.enemies) {
               if (Math.hypot(e.x - nb.x, e.y - nb.y) < e.r + nb.r) {
-                damageEnemy(e, nb.dmg || 14);
+                if (isRoomHost()) damageEnemy(e, nb.dmg || 14);
+                else if (ws && ws.readyState === 1 && e.id) ws.send(JSON.stringify({ type: "coop_dmg", eid: e.id, dmg: nb.dmg || 14 }));
                 drop = true; break;
               }
             }
