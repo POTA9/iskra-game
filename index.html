@@ -575,6 +575,20 @@
   </div>
 
   <!-- Pause Overlay -->
+  <div class="overlay hidden" id="roomWaitOverlay">
+    <div class="modal" style="width:min(480px,96vw)">
+      <div class="title" style="font-size:28px">КОМНАТА ОЖИДАНИЯ</div>
+      <div class="subtitle" id="waitRoomMeta">Режим · room</div>
+      <div id="waitConnBadge" style="font-size:13px;font-weight:800;margin:6px 0 10px;color:var(--blue)">Подключение...</div>
+      <div class="lobby-list" id="waitPlayerList" style="max-height:220px;margin-bottom:12px"></div>
+      <div id="waitMinHint" style="font-size:13px;color:var(--amber);margin-bottom:12px;font-weight:700">Для старта нужно минимум 2 игрока</div>
+      <button class="primary-btn" id="hostStartMatchBtn" disabled style="opacity:0.55">▶ НАЧАТЬ МАТЧ</button>
+      <div class="row-btns" style="margin-top:10px">
+        <button class="secondary-btn" id="leaveWaitRoomBtn">Покинуть комнату</button>
+      </div>
+    </div>
+  </div>
+
   <div class="overlay hidden" id="pauseOverlay">
     <div class="modal" style="width:min(400px,100%)">
       <h1 class="title" style="font-size:28px">ПАУЗА</h1>
@@ -984,7 +998,7 @@
       let run = null;
       let currentChoices = [];
 
-      // Multiplayer via Supabase Realtime Broadcast + Presence (instant lobby + Coop host sync)
+      // Multiplayer via Supabase Realtime (true waiting room, host start, host pause, bot replacement)
       let ws = null;
       let myNetId = "p_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36).slice(-3);
       let peers = new Map();
@@ -993,27 +1007,112 @@
       let lobbyBeatTimer = 0;
       let currentNetMode = "";
       let currentNetRoom = "";
+      let inWaitingRoom = false;
+      let roomPhase = "waiting"; // "waiting" | "playing"
+      let hostId = myNetId;
       let lobbyChannel = null;
       let lobbyReady = false;
       let lobbyPresenceRooms = new Map();
-      let lobbyBroadcastRooms = new Map(); // instant fallback updated by broadcast heartbeats
+      let lobbyBroadcastRooms = new Map();
       const lobbyWrap = document.getElementById("lobbyWrap");
       const lobbyList = document.getElementById("lobbyList");
       const lobbyCount = document.getElementById("lobbyCount");
       const lobbyTitle = document.getElementById("lobbyTitle");
+      const roomWaitOverlay = document.getElementById("roomWaitOverlay");
+      const waitRoomMeta = document.getElementById("waitRoomMeta");
+      const waitConnBadge = document.getElementById("waitConnBadge");
+      const waitPlayerList = document.getElementById("waitPlayerList");
+      const waitMinHint = document.getElementById("waitMinHint");
+      const hostStartMatchBtn = document.getElementById("hostStartMatchBtn");
+      const leaveWaitRoomBtn = document.getElementById("leaveWaitRoomBtn");
 
       function cleanRoomName(name) {
         return String(name || "arena1").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 20) || "arena1";
       }
 
-      function isRoomHost() {
-        const ids = [myNetId];
+      function getRoomParticipants() {
         const now = performance.now();
+        const list = [{
+          id: myNetId,
+          name: auth.username || "Гость",
+          skin: save.skin,
+          prestige: save.prestige,
+          isMe: true
+        }];
         for (const pr of peers.values()) {
-          if (pr.hasState && now - pr.lastSeen < 4500) ids.push(pr.id);
+          if (now - pr.lastSeen < 8000 || pr.inPresence) {
+            list.push({
+              id: pr.id, name: pr.name || "Игрок", skin: pr.skin || "cyan",
+              prestige: pr.prestige || 0, isMe: false
+            });
+          }
         }
-        ids.sort();
-        return ids[0] === myNetId;
+        list.sort((a, b) => a.id.localeCompare(b.id));
+        return list;
+      }
+
+      function recomputeHost() {
+        const list = getRoomParticipants();
+        hostId = list.length ? list[0].id : myNetId;
+        return hostId;
+      }
+
+      function isRoomHost() {
+        if (selectedMode === "solo" && !currentNetMode) return true;
+        return recomputeHost() === myNetId;
+      }
+
+      function syncBotsToRealPlayers() {
+        if (!run || run.mode === "solo") return;
+        const realCount = getRoomParticipants().length;
+        const maxSlots = 4;
+        const targetBots = Math.max(0, maxSlots - realCount);
+        if (run.bots.length > targetBots) {
+          run.bots.length = targetBots;
+        } else if (run.bots.length < targetBots) {
+          const extras = spawnArenaBots(run.mode);
+          while (run.bots.length < targetBots && extras.length) {
+            run.bots.push(extras.shift());
+          }
+        }
+      }
+
+      function renderWaitingRoom() {
+        if (!inWaitingRoom) return;
+        const list = getRoomParticipants();
+        const currentHost = recomputeHost();
+        const amHost = currentHost === myNetId;
+        waitRoomMeta.textContent = `${currentNetMode === "ffa" ? "PvP · Все против всех" : "Кооп против ботов"} · Комната: ${currentNetRoom}`;
+        waitPlayerList.innerHTML = list.map((pl, idx) => `
+          <div class="lobby-item">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:18px">${pl.id === currentHost ? "👑" : "⚡"}</span>
+              <div>
+                <div style="font-weight:800">${pl.name}${pl.isMe ? " (ты)" : ""}</div>
+                <div class="lobby-item-meta">${pl.id === currentHost ? "Хост комнаты" : "Игрок"} · Слот ${idx + 1}/4</div>
+              </div>
+            </div>
+            <span style="font-size:12px;font-weight:800;color:var(--green)">Готов</span>
+          </div>
+        `).join("");
+
+        const enough = list.length >= 2;
+        if (amHost) {
+          hostStartMatchBtn.style.display = "block";
+          hostStartMatchBtn.disabled = !enough;
+          hostStartMatchBtn.style.opacity = enough ? "1" : "0.5";
+          hostStartMatchBtn.textContent = enough ? `▶ НАЧАТЬ МАТЧ (${list.length}/4)` : `Ждём ещё ${2 - list.length} игрока...`;
+          waitMinHint.textContent = enough
+            ? `Боты заменят ${Math.max(0, 4 - list.length)} пустых слотов.`
+            : "Для запуска арены нужно минимум 2 игрока в комнате.";
+          waitMinHint.style.color = enough ? "var(--green)" : "var(--amber)";
+        } else {
+          hostStartMatchBtn.style.display = "none";
+          waitMinHint.textContent = enough
+            ? "Ожидание запуска матча от хоста..."
+            : "Ждём подключения игроков и старта от хоста...";
+          waitMinHint.style.color = "var(--cyan)";
+        }
       }
 
       function getMergedLobbyRooms() {
@@ -1021,12 +1120,13 @@
         const merged = new Map();
         for (const [k, r] of lobbyPresenceRooms.entries()) merged.set(k, { ...r });
         for (const [k, r] of lobbyBroadcastRooms.entries()) {
-          if (now - r.ts > 7500) { lobbyBroadcastRooms.delete(k); continue; }
+          if (now - r.ts > 6500) { lobbyBroadcastRooms.delete(k); continue; }
           if (!merged.has(k)) {
-            merged.set(k, { mode: r.mode, room: r.room, count: r.count || 1, host: r.host || "Игрок" });
+            merged.set(k, { mode: r.mode, room: r.room, count: r.count || 1, host: r.host || "Игрок", phase: r.phase || "waiting" });
           } else {
             const cur = merged.get(k);
             cur.count = Math.max(cur.count, r.count || 1);
+            cur.phase = r.phase || cur.phase;
             merged.set(k, cur);
           }
         }
@@ -1043,18 +1143,18 @@
         const matching = [...merged.values()].filter(r => r.mode === selectedMode).sort((a, b) => b.count - a.count);
         lobbyCount.textContent = String(matching.length);
         if (!getSupabase()) {
-          lobbyList.innerHTML = `<div class="lobby-empty">Подключи Supabase в «Аккаунт», чтобы видеть живые комнаты.</div>`;
+          lobbyList.innerHTML = `<div class="lobby-empty">Подключи Supabase в «Аккаунт» (Project URL + Publishable Key), чтобы работал онлайн.</div>`;
           return;
         }
         if (!matching.length) {
-          lobbyList.innerHTML = `<div class="lobby-empty">Активных комнат пока нет — нажми «В БОЙ», чтобы создать.</div>`;
+          lobbyList.innerHTML = `<div class="lobby-empty">Комнат пока нет — нажми «В БОЙ», чтобы создать первую.</div>`;
           return;
         }
         lobbyList.innerHTML = matching.map(r => `
           <div class="lobby-item">
             <div>
-              <div style="font-weight:800">${r.room}</div>
-              <div class="lobby-item-meta">👥 ${r.count} в игре · хост: ${r.host}</div>
+              <div style="font-weight:800">${r.room} <span style="font-size:11px;color:${r.phase === "playing" ? "var(--gold)" : "var(--green)"}">${r.phase === "playing" ? "· В бою" : "· Ожидание"}</span></div>
+              <div class="lobby-item-meta">👥 ${r.count}/4 · хост: ${r.host}</div>
             </div>
             <button type="button" class="lobby-join-btn" data-join-room="${r.room}">Войти</button>
           </div>
@@ -1062,7 +1162,7 @@
         lobbyList.querySelectorAll("[data-join-room]").forEach(btn => {
           btn.addEventListener("click", () => {
             roomInput.value = btn.getAttribute("data-join-room");
-            startGame();
+            enterWaitingRoom(selectedMode, roomInput.value.trim());
           });
         });
       }
@@ -1079,7 +1179,8 @@
                 mode: currentNetMode,
                 room: currentNetRoom,
                 host: auth.username || "Гость",
-                count: 1 + [...peers.values()].filter(pr => pr.hasState && performance.now() - pr.lastSeen < 4500).length
+                count: getRoomParticipants().length,
+                phase: roomPhase
               }
             });
           } else if (!active && currentNetMode && currentNetRoom) {
@@ -1096,7 +1197,7 @@
         const client = getSupabase();
         if (!client || lobbyChannel) { renderLobbyRooms(); return; }
         try {
-          lobbyChannel = client.channel("iskra:lobby:v3", {
+          lobbyChannel = client.channel("iskra:lobby:v4", {
             config: { broadcast: { self: false }, presence: { key: myNetId } }
           });
           lobbyChannel.on("presence", { event: "sync" }, () => {
@@ -1105,10 +1206,11 @@
             Object.values(st).forEach(arr => {
               if (!arr || !arr.length) return;
               const meta = arr[0];
-              if (!meta || !meta.inMatch || !meta.mode || !meta.room) return;
+              if (!meta || !meta.active || !meta.mode || !meta.room) return;
               const k = `${meta.mode}:${meta.room}`;
-              const entry = map.get(k) || { mode: meta.mode, room: meta.room, count: 0, host: meta.name || "Игрок" };
+              const entry = map.get(k) || { mode: meta.mode, room: meta.room, count: 0, host: meta.name || "Игрок", phase: meta.phase || "waiting" };
               entry.count++;
+              if (meta.phase === "playing") entry.phase = "playing";
               map.set(k, entry);
             });
             lobbyPresenceRooms = map;
@@ -1119,22 +1221,21 @@
             const k = `${payload.mode}:${payload.room}`;
             lobbyBroadcastRooms.set(k, {
               mode: payload.mode, room: payload.room,
-              count: payload.count || 1, host: payload.host || "Игрок", ts: Date.now()
+              count: payload.count || 1, host: payload.host || "Игрок",
+              phase: payload.phase || "waiting", ts: Date.now()
             });
             renderLobbyRooms();
           });
           lobbyChannel.on("broadcast", { event: "room_close" }, ({ payload }) => {
             if (!payload || !payload.mode || !payload.room) return;
-            const k = `${payload.mode}:${payload.room}`;
-            lobbyBroadcastRooms.delete(k);
+            lobbyBroadcastRooms.delete(`${payload.mode}:${payload.room}`);
             renderLobbyRooms();
           });
           lobbyChannel.subscribe((status) => {
             if (status === "SUBSCRIBED") {
               lobbyReady = true;
-              if (currentNetMode && currentNetRoom && state === "playing") {
+              if (currentNetMode && currentNetRoom && (inWaitingRoom || state === "playing" || state === "pause")) {
                 updateLobbyPresence(true);
-                broadcastLobbyAnnounce(true);
               }
               renderLobbyRooms();
             }
@@ -1142,16 +1243,20 @@
         } catch (_) {}
       }
 
-      // Periodically refresh lobby view so stale rooms expire automatically without changing tabs
+      // Auto-heartbeat lobby while waiting or playing so room list updates live without tab switch
       setInterval(() => {
         if (state === "menu" && selectedMode !== "solo") renderLobbyRooms();
-      }, 2000);
+        if (inWaitingRoom) {
+          renderWaitingRoom();
+          broadcastLobbyAnnounce(true);
+        }
+      }, 1500);
 
-      function updateLobbyPresence(inMatch) {
+      function updateLobbyPresence(active) {
         if (!lobbyChannel || !lobbyReady) return;
         try {
-          if (inMatch && currentNetMode && currentNetRoom) {
-            lobbyChannel.track({ inMatch: true, mode: currentNetMode, room: currentNetRoom, name: auth.username || "Гость" });
+          if (active && currentNetMode && currentNetRoom) {
+            lobbyChannel.track({ active: true, mode: currentNetMode, room: currentNetRoom, name: auth.username || "Гость", phase: roomPhase });
             broadcastLobbyAnnounce(true);
           } else {
             broadcastLobbyAnnounce(false);
@@ -1167,6 +1272,8 @@
         ws = null;
         currentNetMode = "";
         currentNetRoom = "";
+        inWaitingRoom = false;
+        roomPhase = "waiting";
         peers.clear();
         if (oldCh) {
           try { oldCh.untrack(); } catch (_) {}
@@ -1175,22 +1282,66 @@
         }
       }
 
-      function connectWS(mode, roomName) {
-        disconnectWS();
+      function launchOnlineMatch(rosterIds) {
+        inWaitingRoom = false;
+        roomPhase = "playing";
+        hideAllOverlays();
+        newRun();
+        // Spawn all real players evenly on a tight circle near center so everyone sees each other immediately!
+        const list = Array.isArray(rosterIds) && rosterIds.length ? rosterIds : getRoomParticipants().map(p => p.id);
+        const myIdx = Math.max(0, list.indexOf(myNetId));
+        const angle = (myIdx / Math.max(1, list.length)) * Math.PI * 2;
+        run.player.x = Math.cos(angle) * 85;
+        run.player.y = Math.sin(angle) * 85;
+        cam.x = run.player.x;
+        cam.y = run.player.y;
+        syncBotsToRealPlayers();
+        updateLobbyPresence(true);
+        state = "playing";
+        lastTs = performance.now();
+        showToast(run.mode === "ffa" ? "PvP FFA! В бой!" : "Кооп! Вы на одной арене!", 1800);
+      }
+
+      function enterWaitingRoom(mode, roomName) {
         const client = getSupabase();
         if (!client) {
-          connStatus.textContent = "Офлайн-боты";
-          connStatus.style.color = "var(--amber)";
+          showToast("Для онлайна подключи Supabase в «Аккаунт»", 2200);
+          openAuth("login");
           return;
         }
+        inWaitingRoom = true;
+        roomPhase = "waiting";
+        hideAllOverlays();
+        roomWaitOverlay.classList.remove("hidden");
+        state = "waiting";
+        waitConnBadge.textContent = "Подключение к комнате...";
+        waitConnBadge.style.color = "var(--blue)";
+        connectWS(mode, roomName);
+        renderWaitingRoom();
+      }
+
+      function connectWS(mode, roomName) {
+        const prevRoom = inWaitingRoom;
+        const oldCh = sbChannel;
+        sbChannel = null;
+        ws = null;
+        peers.clear();
+        if (oldCh) {
+          try { oldCh.untrack(); } catch (_) {}
+          try { oldCh.unsubscribe(); } catch (_) {}
+          if (sb) { try { sb.removeChannel(oldCh); } catch (_) {} }
+        }
+        const client = getSupabase();
+        if (!client) return;
         const safeRoom = cleanRoomName(roomName);
         currentNetMode = mode;
         currentNetRoom = safeRoom;
+        inWaitingRoom = prevRoom;
         connStatus.textContent = "Подключение...";
         connStatus.style.color = "var(--blue)";
         ensureLobby();
         try {
-          sbChannel = client.channel(`iskra:v3:${mode}:${safeRoom}`, {
+          sbChannel = client.channel(`iskra:v4:${mode}:${safeRoom}`, {
             config: { broadcast: { self: false }, presence: { key: myNetId } }
           });
 
@@ -1203,24 +1354,49 @@
               const meta = arr[0];
               if (meta.mode && meta.mode !== currentNetMode) return;
               activeIds.add(id);
-              if (!peers.has(id)) {
+              const existing = peers.get(id);
+              if (!existing) {
                 peers.set(id, {
                   id, mode: currentNetMode, name: meta.name || "Игрок", skin: meta.skin || "cyan",
                   prestige: meta.prestige || 0, x: 0, y: 0, tx: 0, ty: 0,
-                  hp: 100, maxHp: 100, kills: 0, alive: false, hasState: false, lastSeen: 0
+                  hp: 100, maxHp: 100, kills: 0, alive: false, hasState: false, inPresence: true, lastSeen: performance.now()
                 });
+              } else {
+                existing.inPresence = true;
+                existing.name = meta.name || existing.name;
+                existing.skin = meta.skin || existing.skin;
               }
             });
             for (const id of [...peers.keys()]) {
               if (!activeIds.has(id)) peers.delete(id);
             }
+            if (inWaitingRoom) renderWaitingRoom();
+            if (run) syncBotsToRealPlayers();
           });
 
           sbChannel.on("broadcast", { event: "msg" }, ({ payload }) => {
-            if (!payload || payload.id === myNetId || !run) return;
-            if (payload.mode !== run.mode || payload.room !== currentNetRoom) return;
+            if (!payload || payload.id === myNetId) return;
+            if (payload.mode !== currentNetMode || payload.room !== currentNetRoom) return;
 
             const now = performance.now();
+            if (payload.type === "match_start") {
+              launchOnlineMatch(payload.roster);
+              return;
+            }
+            if (payload.type === "pause" && run) {
+              if (payload.paused && state === "playing") {
+                state = "pause";
+                document.getElementById("pauseStats").textContent = `Пауза · поставил хост ${payload.by || "Игрок"}`;
+                pauseOverlay.classList.remove("hidden");
+              } else if (!payload.paused && state === "pause") {
+                pauseOverlay.classList.add("hidden");
+                state = "playing";
+                lastTs = performance.now();
+              }
+              return;
+            }
+            if (!run) return;
+
             if (payload.type === "state") {
               let pr = peers.get(payload.id);
               if (!pr) {
@@ -1229,7 +1405,7 @@
                   skin: payload.skin || "cyan", prestige: payload.prestige || 0,
                   x: payload.x, y: payload.y, tx: payload.x, ty: payload.y,
                   hp: payload.hp, maxHp: payload.maxHp, kills: payload.kills || 0,
-                  alive: !!payload.alive, hasState: true, lastSeen: now
+                  alive: !!payload.alive, hasState: true, inPresence: true, lastSeen: now
                 };
               } else {
                 pr.name = payload.name || pr.name;
@@ -1282,10 +1458,12 @@
             if (status === "SUBSCRIBED") {
               connStatus.textContent = "Онлайн ✓";
               connStatus.style.color = "var(--green)";
+              waitConnBadge.textContent = "Онлайн ✓ (Supabase Realtime)";
+              waitConnBadge.style.color = "var(--green)";
               ws = {
                 readyState: 1,
                 send(raw) {
-                  if (!sbChannel || !run) return;
+                  if (!sbChannel) return;
                   try {
                     const obj = JSON.parse(raw);
                     obj.id = myNetId;
@@ -1304,16 +1482,36 @@
               };
               await sbChannel.track({ mode: currentNetMode, room: currentNetRoom, name: auth.username || "Гость", skin: save.skin, prestige: save.prestige });
               updateLobbyPresence(true);
+              if (inWaitingRoom) renderWaitingRoom();
             } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-              connStatus.textContent = "Офлайн-боты";
-              connStatus.style.color = "var(--amber)";
+              connStatus.textContent = "Ошибка сети";
+              connStatus.style.color = "var(--crimson)";
+              waitConnBadge.textContent = "Ошибка подключения к Realtime";
+              waitConnBadge.style.color = "var(--crimson)";
             }
           });
         } catch (_) {
-          connStatus.textContent = "Офлайн-боты";
-          connStatus.style.color = "var(--amber)";
+          connStatus.textContent = "Ошибка сети";
+          connStatus.style.color = "var(--crimson)";
+          waitConnBadge.textContent = "Ошибка создания канала";
+          waitConnBadge.style.color = "var(--crimson)";
         }
       }
+
+      hostStartMatchBtn.addEventListener("click", () => {
+        if (!isRoomHost()) return;
+        const list = getRoomParticipants();
+        if (list.length < 2) { showToast("Нужно минимум 2 игрока!"); return; }
+        const roster = list.map(p => p.id);
+        if (ws && ws.readyState === 1) {
+          ws.send(JSON.stringify({ type: "match_start", roster }));
+        }
+        launchOnlineMatch(roster);
+      });
+
+      leaveWaitRoomBtn.addEventListener("click", () => {
+        exitToMenu();
+      });
 
       // Input
       const keys = new Set();
@@ -1484,30 +1682,43 @@
       }));
 
       function hideAllOverlays() {
-        [menuOverlay, levelUpOverlay, pauseOverlay, gameOverOverlay, shopOverlay, authOverlay].forEach(el => el.classList.add("hidden"));
+        [menuOverlay, roomWaitOverlay, levelUpOverlay, pauseOverlay, gameOverOverlay, shopOverlay, authOverlay].forEach(el => el.classList.add("hidden"));
       }
 
       function startGame() {
         audio.init();
+        if (selectedMode !== "solo") {
+          enterWaitingRoom(selectedMode, roomInput.value.trim());
+          return;
+        }
+        disconnectWS();
         hideAllOverlays();
         newRun();
-        if (selectedMode !== "solo") connectWS(selectedMode, roomInput.value.trim());
-        else disconnectWS();
         state = "playing";
         lastTs = performance.now();
-        showToast(selectedMode === "ffa" ? "PvP FFA! 2 минуты до финала!" : selectedMode === "coop" ? "Кооп против волн и боссов!" : `${run.diff.name} · Волна 1!`);
+        showToast(`${run.diff.name} · Волна 1!`);
       }
 
       function togglePause() {
+        if (!run) return;
+        const online = run.mode !== "solo" && ws && ws.readyState === 1;
+        if (online && !isRoomHost()) {
+          showToast("Паузу в комнате ставит только хост");
+          return;
+        }
         if (state === "playing") {
           syncRunRecords(true);
           state = "pause";
-          document.getElementById("pauseStats").textContent = `${run.mode === "ffa" ? "PvP" : run.mode === "coop" ? "Кооп" : run.diff.name} · ☠ ${run.kills} · ★ ${run.starsEarned}`;
+          document.getElementById("pauseStats").textContent = online
+            ? `Пауза · поставил хост ${auth.username || "Гость"}`
+            : `${run.diff.name} · ☠ ${run.kills} · ★ ${run.starsEarned}`;
           pauseOverlay.classList.remove("hidden");
+          if (online) ws.send(JSON.stringify({ type: "pause", paused: true, by: auth.username || "Гость" }));
         } else if (state === "pause") {
           pauseOverlay.classList.add("hidden");
           state = "playing";
           lastTs = performance.now();
+          if (online) ws.send(JSON.stringify({ type: "pause", paused: false, by: auth.username || "Гость" }));
         }
       }
 
@@ -2841,6 +3052,30 @@
         for (const tx of run.texts) { ctx.font = tx.big ? "900 15px Inter, sans-serif" : "800 12px Inter, sans-serif"; ctx.fillStyle = tx.color; ctx.globalAlpha = Math.max(0, tx.life / tx.maxLife); ctx.fillText(tx.text, tx.x, tx.y); }
         ctx.globalAlpha = 1;
         ctx.restore();
+
+        // Off-screen directional arrows to real online allies/rivals
+        if (run && run.mode !== "solo" && state === "playing") {
+          const halfW = (vw * 0.5) / camScale, halfH = (vh * 0.5) / camScale;
+          const nowA = performance.now();
+          for (const pr of peers.values()) {
+            if (!pr.alive || !pr.hasState || pr.mode !== run.mode || nowA - pr.lastSeen > 4500) continue;
+            const dx = pr.x - cam.x, dy = pr.y - cam.y;
+            if (Math.abs(dx) <= halfW - 18 && Math.abs(dy) <= halfH - 18) continue;
+            const ang = Math.atan2(dy, dx);
+            const sx = vw * 0.5 + Math.cos(ang) * Math.min(vw * 0.44, Math.hypot(dx, dy) * camScale);
+            const sy = vh * 0.5 + Math.sin(ang) * Math.min(vh * 0.42, Math.hypot(dx, dy) * camScale);
+            ctx.save();
+            ctx.translate(sx, sy);
+            ctx.rotate(ang);
+            ctx.fillStyle = run.mode === "ffa" ? "#ff4d6d" : "#2ee59d";
+            ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-7, -7); ctx.lineTo(-7, 7); ctx.closePath(); ctx.fill();
+            ctx.restore();
+            ctx.save();
+            ctx.fillStyle = "#fff"; ctx.font = "800 10px Inter, sans-serif"; ctx.textAlign = "center";
+            ctx.fillText(pr.name || "Игрок", sx, sy - 12);
+            ctx.restore();
+          }
+        }
 
         // Screen-space dual-zone virtual joystick (inner move ring + outer pull-to-dash ring)
         if (pointerMove.active && state === "playing") {
