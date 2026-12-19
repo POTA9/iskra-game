@@ -464,10 +464,7 @@
     </div>
   </div>
 
-  <div class="live-board" id="liveBoard">
-    <div class="lb-title" id="liveBoardTitle">ТАБЛИЦА МАТЧА</div>
-    <div id="liveBoardRows"></div>
-  </div>
+  
 
   <div class="event-banner" id="eventBanner"></div>
 
@@ -482,7 +479,7 @@
   <div class="overlay" id="menuOverlay">
     <div class="modal">
       <h1 class="title">ИСКРА</h1>
-      <p class="subtitle">Неон-рогалик с 3 отдельными режимами, 4 боссами, престижем и онлайн-бэкендом</p>
+      <p class="subtitle">Классический неон-рогалик · 9 врагов · 4 босса · престиж</p>
 
       <div class="top-account-bar">
         <div class="acc-name">
@@ -497,40 +494,10 @@
         <div class="stat-box"><div class="k">Лучшая волна</div><div class="v" id="bestWaveVal">1</div></div>
         <div class="stat-box"><div class="k">Звёзды в банке</div><div class="v gold" id="bankStarsVal">0 ★</div></div>
       </div>
+      
 
-      <div class="section-label">Игровой режим</div>
-      <div class="mode-grid" id="modeGrid">
-        <button class="mode-card active" data-mode="solo">
-          <span class="mi">🎯</span>
-          <span class="mn">Соло</span>
-          <span class="md">Выживание, 9 врагов и 4 босса</span>
-        </button>
-        <button class="mode-card ffa" data-mode="ffa">
-          <span class="mi">⚔️</span>
-          <span class="mn">PvP · Все против всех</span>
-          <span class="md">Онлайн-арена + выбор ботов (0–4)</span>
-        </button>
-        <button class="mode-card coop" data-mode="coop">
-          <span class="mi">🤝</span>
-          <span class="mn">Кооп против ботов</span>
-          <span class="md">2–4 игрока, без ботов</span>
-        </button>
-      </div>
-
-      <div class="room-row" id="roomRow">
-        <span style="font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap">Комната:</span>
-        <input class="field-input" id="roomInput" value="arena1" maxlength="20" placeholder="arena1" />
-        <span id="connStatus" style="font-size:12px;color:var(--amber);white-space:nowrap">Офлайн-боты</span>
-      </div>
-      <div class="lobby-wrap" id="lobbyWrap">
-        <div class="lobby-head">
-          <span id="lobbyTitle">Активные комнаты</span>
-          <span id="lobbyCount" style="color:var(--cyan)">0</span>
-        </div>
-        <div class="lobby-list" id="lobbyList">
-          <div class="lobby-empty">Пока нет комнат — нажми «В БОЙ», чтобы создать первую.</div>
-        </div>
-      </div>
+      
+      
 
       <div id="soloDiffSection">
         <div class="section-label">Уровень сложности</div>
@@ -565,34 +532,10 @@
   </div>
 
   <!-- Coop Spectator Bar -->
-  <div id="spectatorBar" style="display:none;position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:45;align-items:center;gap:10px;padding:10px 16px;border-radius:999px;background:rgba(10,16,32,0.92);border:1.5px solid rgba(56,249,215,0.45);box-shadow:0 10px 30px rgba(0,0,0,0.55);color:#eef3ff;font:700 13px Inter,sans-serif;white-space:nowrap">
-    <span id="spectatorLabel">👁 Зритель</span>
-    <button type="button" id="spectatorNextBtn" style="display:none;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#eef3ff;font:800 12px Inter,sans-serif;cursor:pointer">⇄</button>
-    <button type="button" id="spectatorLeaveBtn" style="padding:6px 12px;border-radius:999px;border:1px solid rgba(255,77,109,0.55);background:rgba(255,77,109,0.16);color:#ff4d6d;font:800 12px Inter,sans-serif;cursor:pointer">Выйти</button>
-  </div>
+  
 
   <!-- Pause Overlay -->
-  <div class="overlay hidden" id="roomWaitOverlay">
-    <div class="modal" style="width:min(480px,96vw)">
-      <div class="title" style="font-size:28px">КОМНАТА ОЖИДАНИЯ</div>
-      <div class="subtitle" id="waitRoomMeta">Режим · room</div>
-      <div id="waitConnBadge" style="font-size:13px;font-weight:800;margin:6px 0 10px;color:var(--blue)">Подключение...</div>
-      <div class="lobby-list" id="waitPlayerList" style="max-height:220px;margin-bottom:10px"></div>
-      <div class="bot-cfg-row" id="pvpBotCfgRow">
-        <span style="font-size:12px;font-weight:800;color:var(--muted);margin-right:4px">Боты в PvP:</span>
-        <button type="button" class="bot-cfg-btn" data-bots="0">0</button>
-        <button type="button" class="bot-cfg-btn" data-bots="1">1</button>
-        <button type="button" class="bot-cfg-btn active" data-bots="2">2</button>
-        <button type="button" class="bot-cfg-btn" data-bots="3">3</button>
-        <button type="button" class="bot-cfg-btn" data-bots="4">4</button>
-      </div>
-      <div id="waitMinHint" style="font-size:13px;color:var(--amber);margin-bottom:12px;font-weight:700">Ждём подключения игроков...</div>
-      <button class="primary-btn" id="hostStartMatchBtn" disabled style="opacity:0.55">▶ НАЧАТЬ МАТЧ</button>
-      <div class="row-btns" style="margin-top:10px">
-        <button class="secondary-btn" id="leaveWaitRoomBtn">Покинуть комнату</button>
-      </div>
-    </div>
-  </div>
+  
 
   <div class="overlay hidden" id="pauseOverlay">
     <div class="modal" style="width:min(400px,100%)">
@@ -714,7 +657,7 @@
       const dashBtn = document.getElementById("dashBtn");
       const pauseBtn = document.getElementById("pauseBtn");
       const muteBtn = document.getElementById("muteBtn");
-      const liveBoard = document.getElementById("liveBoard");
+      const liveBoard = document.getElementById("liveBoard") || document.createElement("div");
       const liveBoardTitle = document.getElementById("liveBoardTitle");
       const liveBoardRows = document.getElementById("liveBoardRows");
       const eventBanner = document.getElementById("eventBanner");
@@ -733,9 +676,9 @@
       const rerollBtn = document.getElementById("rerollBtn");
       const diffGrid = document.getElementById("diffGrid");
       const diffDescEl = document.getElementById("diffDesc");
-      const roomRow = document.getElementById("roomRow");
-      const roomInput = document.getElementById("roomInput");
-      const connStatus = document.getElementById("connStatus");
+      const roomRow = document.getElementById("roomRow") || document.createElement("div");
+      const roomInput = document.getElementById("roomInput") || document.createElement("input");
+      const connStatus = document.getElementById("connStatus") || document.createElement("span");
       const soloDiffSection = document.getElementById("soloDiffSection");
       const sbUrlInput = document.getElementById("sbUrlInput");
       const sbKeyInput = document.getElementById("sbKeyInput");
@@ -1004,7 +947,7 @@
       // App State
       let vw = 800, vh = 600, dpr = 1;
       let state = "menu";
-      let selectedMode = "solo"; // solo | ffa | coop
+      const selectedMode = "solo"; // solo | ffa | coop
       let shopReturn = "menu";
       let shopTab = "meta";
       let authTab = "login";
@@ -1034,13 +977,13 @@
       const lobbyList = document.getElementById("lobbyList");
       const lobbyCount = document.getElementById("lobbyCount");
       const lobbyTitle = document.getElementById("lobbyTitle");
-      const roomWaitOverlay = document.getElementById("roomWaitOverlay");
-      const waitRoomMeta = document.getElementById("waitRoomMeta");
-      const waitConnBadge = document.getElementById("waitConnBadge");
-      const waitPlayerList = document.getElementById("waitPlayerList");
-      const waitMinHint = document.getElementById("waitMinHint");
-      const hostStartMatchBtn = document.getElementById("hostStartMatchBtn");
-      const leaveWaitRoomBtn = document.getElementById("leaveWaitRoomBtn");
+      const roomWaitOverlay = document.getElementById("roomWaitOverlay") || document.createElement("div");
+      const waitRoomMeta = document.getElementById("waitRoomMeta") || document.createElement("div");
+      const waitConnBadge = document.getElementById("waitConnBadge") || document.createElement("div");
+      const waitPlayerList = document.getElementById("waitPlayerList") || document.createElement("div");
+      const waitMinHint = document.getElementById("waitMinHint") || document.createElement("div");
+      const hostStartMatchBtn = document.getElementById("hostStartMatchBtn") || document.createElement("button");
+      const leaveWaitRoomBtn = document.getElementById("leaveWaitRoomBtn") || document.createElement("button");
 
       function cleanRoomName(name) {
         const raw = String(name || "arena1").trim().toLowerCase();
@@ -1120,7 +1063,8 @@
         }
       }
 
-      function renderWaitingRoom() {
+      function renderWaitingRoom() { return; }
+      function _unused_renderWaitingRoom() {
         if (!inWaitingRoom) return;
         const list = getRoomParticipants();
         const currentHost = recomputeHost();
@@ -1176,7 +1120,8 @@
         return merged;
       }
 
-      function renderLobbyRooms() {
+      function renderLobbyRooms() { return; }
+      function _unused_renderLobbyRooms() {
         if (!lobbyWrap || !lobbyList) return;
         const showLobby = selectedMode !== "solo";
         lobbyWrap.classList.toggle("active", showLobby);
@@ -1236,7 +1181,8 @@
         } catch (_) {}
       }
 
-      function ensureLobby() {
+      function ensureLobby() { return; }
+      function _unused_ensureLobby() {
         const client = getSupabase();
         if (!client || lobbyChannel) { renderLobbyRooms(); return; }
         try {
@@ -1314,7 +1260,8 @@
         } catch (_) {}
       }
 
-      function disconnectWS() {
+      function disconnectWS() { sbChannel = null; ws = null; peers.clear(); return; }
+      function _unused_disconnectWS() {
         updateLobbyPresence(false);
         const oldCh = sbChannel;
         sbChannel = null;
@@ -1352,7 +1299,8 @@
         showToast(run.mode === "ffa" ? "PvP FFA! В бой!" : "Кооп! Вы на одной арене!", 1800);
       }
 
-      function enterWaitingRoom(mode, roomName) {
+      function enterWaitingRoom() { startGame(); return; }
+      function _unused_enterWaitingRoom(mode, roomName) {
         const client = getSupabase();
         if (!client) {
           showToast("Для онлайна впиши Project URL и Publishable Key в «Аккаунт» → ⚙️ Подключение Supabase", 3200);
@@ -1371,7 +1319,8 @@
         renderWaitingRoom();
       }
 
-      function connectWS(mode, roomName) {
+      function connectWS() { return; }
+      function _unused_connectWS(mode, roomName) {
         const prevRoom = inWaitingRoom;
         const oldCh = sbChannel;
         sbChannel = null;
@@ -1766,17 +1715,18 @@
         s: 0.8 + Math.random() * 1.9, a: 0.14 + Math.random() * 0.45
       }));
 
-      const spectatorBar = document.getElementById("spectatorBar");
-      const spectatorLabel = document.getElementById("spectatorLabel");
-      const spectatorNextBtn = document.getElementById("spectatorNextBtn");
-      const spectatorLeaveBtn = document.getElementById("spectatorLeaveBtn");
+      const spectatorBar = document.getElementById("spectatorBar") || document.createElement("div");
+      const spectatorLabel = document.getElementById("spectatorLabel") || document.createElement("span");
+      const spectatorNextBtn = document.getElementById("spectatorNextBtn") || document.createElement("button");
+      const spectatorLeaveBtn = document.getElementById("spectatorLeaveBtn") || document.createElement("button");
 
       function getLivingCoopAllies() {
         const now = performance.now();
         return [...peers.values()].filter(pr => pr.alive && pr.hasState && pr.mode === "coop" && now - pr.lastSeen < 12000);
       }
 
-      function updateSpectatorUI() {
+      function updateSpectatorUI() { return; }
+      function _unused_updateSpectatorUI() {
         if (!run || !run.spectating) {
           spectatorBar.style.display = "none";
           return;
@@ -2102,21 +2052,21 @@
       async function loadLeaderboard(body) {
         const client = getSupabase();
         if (!client) {
-          body.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:10px">Локальный рекорд: <strong>Волна ${save.bestWave}</strong> · <strong>Престиж ${save.prestige}</strong> · <strong>PvP побед: ${save.pvpWins}</strong>.<br>Подключи Supabase ниже, чтобы видеть онлайн-лидеров.</div>`;
+          body.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:10px">Локальный рекорд: <strong>Волна ${save.bestWave}</strong> · <strong>Престиж ${save.prestige}</strong> · <strong>Киллов: ${save.bestKills}</strong>.<br>Подключи Supabase ниже, чтобы видеть онлайн-лидеров.</div>`;
           return;
         }
         try {
           const { data, error } = await client
             .from("player_profiles")
-            .select("username, prestige, best_wave, pvp_wins")
+            .select("username, prestige, best_wave, best_kills")
             .order("prestige", { ascending: false })
             .order("best_wave", { ascending: false })
-            .order("pvp_wins", { ascending: false })
+            .order("best_kills", { ascending: false })
             .limit(20);
           if (error) throw error;
           const rows = (data || []).map((p, i) => `
-            <tr><td>${i + 1}</td><td>${p.username}</td><td>${p.prestige}</td><td>${p.best_wave}</td><td>${p.pvp_wins}</td></tr>`).join("");
-          body.innerHTML = `<table class="lb-table"><thead><tr><th>#</th><th>Игрок</th><th>Пр.</th><th>Волна</th><th>PvP</th></tr></thead><tbody>${rows || '<tr><td colspan="5">Пока пусто</td></tr>'}</tbody></table>`;
+            <tr><td>${i + 1}</td><td>${p.username}</td><td>${p.prestige}</td><td>${p.best_wave}</td><td>${p.best_kills || 0}</td></tr>`).join("");
+          body.innerHTML = `<table class="lb-table"><thead><tr><th>#</th><th>Игрок</th><th>Пр.</th><th>Волна</th><th>Киллы</th></tr></thead><tbody>${rows || '<tr><td colspan="5">Пока пусто</td></tr>'}</tbody></table>`;
         } catch (_) {
           body.innerHTML = `<div style="font-size:12px;color:var(--crimson);padding:10px">Не удалось загрузить лидеров. Проверь SQL таблицу player_profiles.</div>`;
         }
@@ -3407,7 +3357,7 @@
       window.addEventListener("pointercancel", (e) => { if (e.pointerId === pointerMove.id) { pointerMove.active = false; joyDashArmed = true; } });
 
       document.querySelectorAll(".mode-card").forEach(btn => {
-        btn.addEventListener("click", () => { selectedMode = btn.dataset.mode; updateModeUI(); });
+        btn.addEventListener("click", () => {});
       });
 
       dashBtn.addEventListener("pointerdown", (e) => {
