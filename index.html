@@ -1470,8 +1470,8 @@
             showToast(`${msg.killer} ⚔ ${msg.victim}`, 1500);
           }
         } else if (msg.type === "coop_team_xp" && run && run.mode === "coop") {
-          if (msg.gid && collectedGemKeys.has(msg.gid)) return;
-          if (msg.gid) markGemCollected(msg.gid);
+          if (!msg.gid || collectedGemKeys.has(msg.gid)) return;
+          markGemCollected(msg.gid);
           if (isRoomHost() && msg.gid) {
             const idx = run.gems.findIndex(gm => gm.id === msg.gid);
             if (idx >= 0) run.gems.splice(idx, 1);
@@ -1634,10 +1634,13 @@
       const leaveWaitRoomBtn = document.getElementById("leaveWaitRoomBtn") || document.createElement("button");
 
       function randomRoomName() {
-        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+        const buf = new Uint8Array(5);
+        if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(buf);
+        else for (let i = 0; i < 5; i++) buf[i] = Math.floor(Math.random() * 256);
         let code = "";
-        for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
-        return `iskra-${code.toLowerCase()}`;
+        for (let i = 0; i < 5; i++) code += chars[buf[i] % chars.length];
+        return `iskra-${code}`;
       }
 
       function cleanRoomName(name) {
@@ -2305,8 +2308,8 @@
               });
               checkEv("xpPulse", d.xpPulse, (xp) => {
                 if (run.mode === "coop") {
-                  if (xp.gid && collectedGemKeys.has(xp.gid)) return;
-                  if (xp.gid) markGemCollected(xp.gid);
+                  if (!xp.gid || collectedGemKeys.has(xp.gid)) return;
+                  markGemCollected(xp.gid);
                   if (isRoomHost() && xp.gid) {
                     const idx = run.gems.findIndex(gm => gm.id === xp.gid);
                     if (idx >= 0) run.gems.splice(idx, 1);
@@ -2855,7 +2858,7 @@
         if (pvpConfigSection) pvpConfigSection.classList.toggle("active", selectedMode === "ffa");
         soloDiffSection.style.display = selectedMode === "ffa" ? "none" : "block";
         if (selectedMode !== "solo") {
-          if (roomInput && !roomInput.value.trim()) roomInput.value = randomRoomName();
+          if (roomInput) roomInput.value = randomRoomName();
           ensureFirestoreLobby();
         }
         else detachFirestoreLobby();
@@ -3685,6 +3688,16 @@
         const p = run.player;
         const isCrit = Math.random() < p.critChance;
         let dmg = Math.round(rawDmg * p.dmgMult * (isCrit ? 2 : 1));
+        // In Coop, only the host is authoritative for enemy HP, kills, and gem drops.
+        // Non-hosts show visual hit feedback and forward damage to the host to prevent ghost kills & infinite XP!
+        if (run.mode === "coop" && !isRoomHost()) {
+          e.flash = 0.08;
+          addText(e.x + (Math.random() - 0.5) * 14, e.y - e.r - 4, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? "#ffd166" : "#fff", isCrit);
+          if (e.id && ws && ws.readyState === 1) {
+            ws.send(JSON.stringify({ type: "coop_dmg", eid: e.id, dmg }));
+          }
+          return;
+        }
         if (e.shield > 0 && !ignoreShield) {
           const absorbed = Math.min(e.shield, Math.round(dmg * 0.65));
           e.shield -= absorbed; dmg = Math.max(1, dmg - absorbed); audio.shield();
@@ -3697,6 +3710,7 @@
       }
 
       function killEnemy(e) {
+        if (run && run.mode === "coop" && !isRoomHost()) return;
         run.kills++; run.combo++; run.comboTimer = 3.0;
         const isBoss = e.type === "boss";
         burst(e.x, e.y, isBoss ? e.bossDef.color : e.elite ? "#ffe066" : e.color, isBoss ? 40 : e.elite ? 20 : 10, isBoss ? 270 : 150);
@@ -4666,8 +4680,8 @@
             }
             if (g.kind === "star") { earnStars(1, false, true); addText(p.x, p.y - 20, "+★", "#ffd166"); }
             else grantXp(g.val);
-            if (run.mode === "coop" && ws && ws.readyState === 1) {
-              ws.send(JSON.stringify({ type: "coop_team_xp", gid: g.id || "", kind: g.kind || "xp", val: g.val || 4 }));
+            if (run.mode === "coop" && g.id && ws && ws.readyState === 1) {
+              ws.send(JSON.stringify({ type: "coop_team_xp", gid: g.id, kind: g.kind || "xp", val: g.val || 4 }));
             }
             audio.gem(); run.gems.splice(i, 1);
           }
