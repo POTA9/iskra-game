@@ -479,6 +479,7 @@
 
       <div class="live-board" id="liveBoard">
         <div class="lb-title" id="liveBoardTitle">PVP · КИЛЛЫ</div>
+        <div id="liveBoardNet" style="font-size:10px;font-weight:800;margin:2px 0 6px;letter-spacing:.3px;color:#38bdf8;">● RTDB · Бельгия</div>
         <div id="liveBoardRows"></div>
       </div>
     </div>
@@ -1263,12 +1264,26 @@
         }
         return true;
       }
+      let _gemSeq = 0;
+      const collectedGemKeys = new Map();
+      function markGemCollected(gid) {
+        if (!gid) return;
+        const now = Date.now();
+        collectedGemKeys.set(gid, now);
+        if (collectedGemKeys.size > 160) {
+          for (const [k, t] of collectedGemKeys) { if (now - t > 6000) collectedGemKeys.delete(k); }
+        }
+      }
       function updateConnBadge() {
+        const all = p2pAllOpen();
+        const some = p2pHasOpen();
+        const txt = all ? "P2P ✓ (прямой)" : (some ? "P2P + RTDB ✓" : "RTDB · EU ✓");
+        const hudTxt = all ? "● P2P прямой" : (some ? "● P2P + RTDB" : "● RTDB · Бельгия");
+        const col = all ? "#4ade80" : (some ? "#a3e635" : "#38bdf8");
         const el = document.getElementById("connStatus");
-        if (!el || !activeRoomId) return;
-        if (p2pAllOpen()) { el.textContent = "P2P ✓ (прямой)"; el.style.color = "#4ade80"; }
-        else if (p2pHasOpen()) { el.textContent = "P2P+RTDB ✓"; el.style.color = "#a3e635"; }
-        else { el.textContent = "RTDB · EU ✓"; el.style.color = "#38bdf8"; }
+        if (el && activeRoomId) { el.textContent = txt; el.style.color = col; }
+        const lbNet = document.getElementById("liveBoardNet");
+        if (lbNet) { lbNet.textContent = hudTxt; lbNet.style.color = col; }
       }
       function p2pSendRaw(obj) {
         if (!p2pHasOpen()) return 0;
@@ -1402,7 +1417,12 @@
           }));
         }
         if (Array.isArray(w.gems)) {
-          run.gems = w.gems.map(g => ({ x: g.x, y: g.y, val: g.v || 0, kind: g.k || "xp", big: !!g.b }));
+          const nowG = Date.now();
+          run.gems = w.gems.filter(g => {
+            if (!g.id) return true;
+            const seen = collectedGemKeys.get(g.id);
+            return !seen || nowG - seen > 6000;
+          }).map(g => ({ id: g.id || "", x: g.x, y: g.y, val: g.v || 0, kind: g.k || "xp", big: !!g.b }));
         }
         if (Array.isArray(w.pickups)) {
           run.pickups = w.pickups.map(pk => ({ x: pk.x, y: pk.y, kind: pk.k || "med", life: pk.l || 10 }));
@@ -1449,9 +1469,17 @@
           } else {
             showToast(`${msg.killer} ⚔ ${msg.victim}`, 1500);
           }
-        } else if (msg.type === "coop_team_xp" && run && run.mode === "coop" && !run.spectating && run.player.hp > 0) {
-          if (msg.kind === "star") { earnStars(1, false, true); addText(run.player.x, run.player.y - 20, "+★", "#ffd166"); }
-          else grantXp(Number(msg.val) || 4);
+        } else if (msg.type === "coop_team_xp" && run && run.mode === "coop") {
+          if (msg.gid && collectedGemKeys.has(msg.gid)) return;
+          if (msg.gid) markGemCollected(msg.gid);
+          if (isRoomHost() && msg.gid) {
+            const idx = run.gems.findIndex(gm => gm.id === msg.gid);
+            if (idx >= 0) run.gems.splice(idx, 1);
+          }
+          if (!run.spectating && run.player.hp > 0) {
+            if (msg.kind === "star") { earnStars(1, false, true); addText(run.player.x, run.player.y - 20, "+★", "#ffd166"); }
+            else grantXp(Number(msg.val) || 4);
+          }
         } else if (msg.type === "coop_dmg" && run && run.mode === "coop" && isRoomHost() && msg.eid) {
           const target = run.enemies.find(e => e.id === msg.eid);
           if (target) damageEnemy(target, msg.dmg || 14);
@@ -2005,8 +2033,8 @@
                 p2pSendRaw({ type: "kill", killerId: msg.killerId, killer: msg.killer, victim: msg.victim, ts: now });
                 if (!allP2P) myRef.child("kill").set({ killerId: msg.killerId, killer: msg.killer, victim: msg.victim, ts: now }).catch(() => {});
               } else if (msg.type === "coop_team_xp") {
-                p2pSendRaw({ type: "coop_team_xp", kind: msg.kind || "xp", val: msg.val || 4, ts: now });
-                if (!allP2P) myRef.child("xpPulse").set({ kind: msg.kind || "xp", val: msg.val || 4, ts: now }).catch(() => {});
+                p2pSendRaw({ type: "coop_team_xp", gid: msg.gid || "", kind: msg.kind || "xp", val: msg.val || 4, ts: now });
+                if (!allP2P) myRef.child("xpPulse").set({ gid: msg.gid || "", kind: msg.kind || "xp", val: msg.val || 4, ts: now }).catch(() => {});
               } else if (msg.type === "coop_dmg" && run && run.mode === "coop") {
                 p2pSendRaw({ type: "coop_dmg", eid: msg.eid || "", dmg: Math.round(msg.dmg || 14), ts: now });
                 if (!allP2P) myRef.child("dmgPulse").set({ eid: msg.eid || "", dmg: Math.round(msg.dmg || 14), ts: now }).catch(() => {});
@@ -2276,9 +2304,17 @@
                 }
               });
               checkEv("xpPulse", d.xpPulse, (xp) => {
-                if (run.mode === "coop" && !run.spectating && run.player.hp > 0) {
-                  if (xp.kind === "star") earnStars(1, false, true);
-                  else grantXp(Number(xp.val) || 4);
+                if (run.mode === "coop") {
+                  if (xp.gid && collectedGemKeys.has(xp.gid)) return;
+                  if (xp.gid) markGemCollected(xp.gid);
+                  if (isRoomHost() && xp.gid) {
+                    const idx = run.gems.findIndex(gm => gm.id === xp.gid);
+                    if (idx >= 0) run.gems.splice(idx, 1);
+                  }
+                  if (!run.spectating && run.player.hp > 0) {
+                    if (xp.kind === "star") earnStars(1, false, true);
+                    else grantXp(Number(xp.val) || 4);
+                  }
                 }
               });
               checkEv("dmgPulse", d.dmgPulse, (dp) => {
@@ -3487,6 +3523,7 @@
 
         if (run.mode !== "solo") {
           if (liveBoardTitle) liveBoardTitle.textContent = run.mode === "ffa" ? "PVP · КИЛЛЫ" : "КОМАНДА (КООП)";
+          updateConnBadge();
           const entries = [{ name: auth.username || "Ты", kills: run.kills, me: true }];
           peers.forEach(pr => entries.push({ name: pr.name, kills: pr.kills || 0, me: false }));
           run.bots.forEach(b => entries.push({ name: `${b.name} [ИИ]`, kills: b.kills, me: false }));
@@ -4051,9 +4088,10 @@
                   x1: Math.round(bm.x1), y1: Math.round(bm.y1), x2: Math.round(bm.x2), y2: Math.round(bm.y2),
                   c: bm.color || "#fde047", w: bm.width || 5, l: Math.round((bm.life || 0.2) * 100) / 100, ml: Math.round((bm.maxLife || 0.2) * 100) / 100
                 })),
-                gems: run.gems.slice(0, 35).map(g => ({
-                  x: Math.round(g.x), y: Math.round(g.y), v: g.val || 0, k: g.kind || "xp", b: g.big ? 1 : 0
-                })),
+                gems: run.gems.slice(0, p2pAllOpen() ? 120 : 45).map(g => {
+                  if (!g.id) g.id = `g_${++_gemSeq}`;
+                  return { id: g.id, x: Math.round(g.x), y: Math.round(g.y), v: g.val || 0, k: g.kind || "xp", b: g.big ? 1 : 0 };
+                }),
                 pickups: run.pickups.slice(0, 10).map(pk => ({
                   x: Math.round(pk.x), y: Math.round(pk.y), k: pk.kind || "med", l: Math.round(pk.life || 10)
                 })),
@@ -4078,7 +4116,7 @@
                 bots: run.bots.map(b => ({
                   id: b.id, n: b.name, x: Math.round(b.x), y: Math.round(b.y), hp: Math.round(b.hp), m: Math.round(b.maxHp), c: b.color, k: b.kills || 0, a: b.respawn <= 0 ? 1 : 0
                 })),
-                eBullets: run.eBullets.slice(0, 35).map(eb => ({
+                eBullets: run.eBullets.slice(0, p2pAllOpen() ? 100 : 50).map(eb => ({
                   x: Math.round(eb.x), y: Math.round(eb.y), vx: Math.round(eb.vx), vy: Math.round(eb.vy),
                   r: eb.r || 6, d: Math.round(eb.dmg || 16), l: Math.round((eb.life || 1) * 100) / 100,
                   n: eb.ownerName || "", oid: eb.ownerBot ? eb.ownerBot.id : (eb.ownerBotId || "")
@@ -4622,10 +4660,14 @@
           const mag = p.magnet;
           if (dist < mag) { g.x += (dx / dist) * 520 * dt; g.y += (dy / dist) * 520 * dt; }
           if (dist < p.r + 13) {
+            if (run.mode === "coop") {
+              if (!g.id && isRoomHost()) g.id = `g_${++_gemSeq}`;
+              if (g.id) markGemCollected(g.id);
+            }
             if (g.kind === "star") { earnStars(1, false, true); addText(p.x, p.y - 20, "+★", "#ffd166"); }
             else grantXp(g.val);
             if (run.mode === "coop" && ws && ws.readyState === 1) {
-              ws.send(JSON.stringify({ type: "coop_team_xp", kind: g.kind || "xp", val: g.val || 4 }));
+              ws.send(JSON.stringify({ type: "coop_team_xp", gid: g.id || "", kind: g.kind || "xp", val: g.val || 4 }));
             }
             audio.gem(); run.gems.splice(i, 1);
           }
