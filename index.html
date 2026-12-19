@@ -299,6 +299,13 @@
     .lb-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 12px; text-align: left; }
     .lb-table th { color: var(--muted); font-size: 11px; padding: 6px; border-bottom: 1px solid var(--border); }
     .lb-table td { padding: 6px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .lb-table tr.leader-row { background: linear-gradient(90deg, rgba(255,209,102,0.14), rgba(255,209,102,0.02)); }
+    .lb-crown {
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 16px; line-height: 1;
+      filter: drop-shadow(0 0 6px rgba(255,209,102,0.8));
+      vertical-align: middle; margin-right: 2px;
+    }
 
     .controls-hint { margin-top: 10px; font-size: 11.5px; color: var(--muted); }
     .kbd { display: inline-block; padding: 1px 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); color: var(--text); font-weight: 700; font-size: 10.5px; }
@@ -484,8 +491,12 @@
 
       <div class="top-account-bar">
         <div class="acc-name">
-          <span id="menuUserLabel">Локальное сохранение</span>
+          <span id="menuUserLabel">Гость · локально</span>
           <span class="prestige-tag" id="menuPrestigeBadge" style="display:none">ПР. 0</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0">
+          <button class="chip btn" id="openLbBtn" title="Таблица рекордов" style="padding:5px 9px;font-size:12px">🏆 Рекорды</button>
+          <button class="chip btn" id="openAuthBtn" title="Аккаунт" style="padding:5px 9px;font-size:12px">👤 Аккаунт</button>
         </div>
       </div>
 
@@ -589,11 +600,38 @@
     </div>
   </div>
 
-  <!-- Account / Auth Overlay (login & registration ONLY) -->
-  
+  <!-- Account / Auth Overlay (username & password ONLY) -->
+  <div class="overlay hidden" id="authOverlay">
+    <div class="modal" style="width:min(420px,100%)">
+      <h1 class="title" style="font-size:26px">АККАУНТ</h1>
+      <p class="subtitle" id="authSubtitle" style="margin:6px 0 8px">Только имя и пароль · синхронизация в облаке</p>
+      <div class="tabs">
+        <button class="tab-btn active" id="tabLogin">Вход</button>
+        <button class="tab-btn" id="tabReg">Регистрация</button>
+      </div>
+      <div class="auth-msg" id="authMsg"></div>
+      <div id="authBody"></div>
+      <button class="secondary-btn" id="logoutBtn" style="width:100%;display:none;margin-bottom:8px;border-color:rgba(255,77,109,0.5);color:#ff9eb0">Выйти из аккаунта</button>
+      <button class="secondary-btn" id="closeAuthBtn" style="width:100%">Закрыть</button>
+    </div>
+  </div>
 
-  <!-- Standalone Leaderboard Overlay -->
-  
+  <!-- Standalone Live Leaderboard Overlay -->
+  <div class="overlay hidden" id="lbOverlay">
+    <div class="modal" style="width:min(520px,100%)">
+      <h1 class="title" style="font-size:26px">🏆 РЕКОРДЫ</h1>
+      <p class="subtitle" style="margin:6px 0 10px">Обновляется в реальном времени</p>
+      <div id="lbBody"></div>
+      <div class="row-btns">
+        <button class="secondary-btn" id="refreshLbBtn">Обновить</button>
+        <button class="secondary-btn" id="closeLbBtn">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 
   <script>
     (() => {
@@ -756,43 +794,39 @@
         };
       }
 
+      // === FIREBASE CONFIG (project: iskra-5b265) ===
+      const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyCNXwJ7Un-2c8K1wWsTcDJRXI7pdmSsIYI",
+        authDomain: "iskra-5b265.firebaseapp.com",
+        projectId: "iskra-5b265",
+        storageBucket: "iskra-5b265.firebasestorage.app",
+        messagingSenderId: "488723562819",
+        appId: "1:488723562819:web:45ae9c9f465611a8096ff6",
+        measurementId: "G-MM6FV18880"
+      };
+
+      let fbApp = null, fbAuth = null, fbDb = null, fbUser = null;
+      let fbProfileUnsub = null, fbLbUnsub = null;
+      let fbReady = false;
+      let isRegistering = false;
+      try {
+        if (window.firebase && typeof firebase.initializeApp === "function") {
+          fbApp = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
+          fbAuth = firebase.auth();
+          fbDb = firebase.firestore();
+          fbReady = true;
+        }
+      } catch (_) { fbReady = false; }
+
+      // Guest save lives in localStorage; authenticated accounts NEVER read identity or progress from localStorage.
       let save = normalizeSave(safeReadJson(SAVE_KEY, DEFAULT_SAVE));
-      let auth = safeReadJson(AUTH_KEY, { sbUrl: "", sbKey: "", userId: "", username: "" });
-      if (SUPABASE_URL && SUPABASE_ANON_KEY) {
-        auth.sbUrl = SUPABASE_URL;
-        auth.sbKey = SUPABASE_ANON_KEY;
-      }
+      let auth = { userId: "", username: "" }; // Memory-only: never restored from localStorage!
 
-      let sb = null;
-      let sbChannel = null;
-
-      function normalizeSbUrl(raw) {
-        return String(raw || "")
-          .trim()
-          .replace(/\/rest\/v1\/?$/i, "")
-          .replace(/\/+$/, "");
-      }
-
+      let sb = null, sbChannel = null;
       function getSupabase() { return null; }
-      function _unused_getSupabase() {
-        const url = normalizeSbUrl(auth.sbUrl || SUPABASE_URL || "");
-        const key = (auth.sbKey || SUPABASE_ANON_KEY || "").trim();
-        if (!url || !key || !window.supabase || typeof window.supabase.createClient !== "function") return null;
-        if (window.__iskraSb && window.__iskraSb._iskraUrl === url && window.__iskraSb._iskraKey === key) {
-          sb = window.__iskraSb;
-          return sb;
-        }
-        if (!sb || sb._iskraUrl !== url || sb._iskraKey !== key) {
-          try {
-            sb = window.supabase.createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } });
-            sb._iskraUrl = url;
-            sb._iskraKey = key;
-            window.__iskraSb = sb;
-          } catch (_) {
-            sb = null;
-          }
-        }
-        return sb;
+
+      function escapeHtml(str) {
+        return String(str || "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
       }
 
       function nameToEmail(name) {
@@ -800,56 +834,234 @@
         return `${clean || "player"}@iskra.local`;
       }
 
-      let lastPersistTs = 0;
-      let lastCloudTs = 0;
-      function persist(showBadge = false) {
-        safeWriteJson(SAVE_KEY, save);
-        lastPersistTs = performance.now();
-        if (auth.userId && getSupabase() && (showBadge || performance.now() - lastCloudTs > 4000)) {
-          lastCloudTs = performance.now();
-          cloudSave();
+      let cachedIdToken = null;
+      let lockedCloudUsername = "";
+      let cloudDirty = false;
+
+      async function refreshIdToken(user) {
+        if (!user || typeof user.getIdToken !== "function") return null;
+        try {
+          cachedIdToken = await user.getIdToken();
+          return cachedIdToken;
+        } catch (_) {
+          return null;
         }
       }
 
-      async function cloudSave() { return; }
-      async function _unused_cloudSave() {
-        const client = getSupabase();
-        if (!client || !auth.userId) return;
+      function toFirestoreValue(val) {
+        if (val === null || val === undefined) return { nullValue: null };
+        if (typeof val === "boolean") return { booleanValue: val };
+        if (typeof val === "number") {
+          if (!Number.isFinite(val)) return { integerValue: "0" };
+          return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
+        }
+        if (typeof val === "string") return { stringValue: val };
+        if (Array.isArray(val)) return { arrayValue: { values: val.map(toFirestoreValue) } };
+        if (typeof val === "object") {
+          const fields = {};
+          Object.keys(val).forEach(k => { fields[k] = toFirestoreValue(val[k]); });
+          return { mapValue: { fields } };
+        }
+        return { stringValue: String(val) };
+      }
+
+      function buildPlainCloudData() {
+        const safeName = lockedCloudUsername || auth.username || (fbUser && fbUser.displayName) || "Игрок";
+        return {
+          username: safeName,
+          prestige: Math.max(0, Math.floor(Number(save.prestige) || 0)),
+          bestWave: Math.max(1, Math.floor(Number(save.bestWave) || 1)),
+          bestKills: Math.max(0, Math.floor(Number(save.bestKills) || 0)),
+          bestTime: Math.max(0, Math.floor(Number(save.bestTime) || 0)),
+          save: {
+            stars: Math.max(0, Math.floor(Number(save.stars) || 0)),
+            prestige: Math.max(0, Math.floor(Number(save.prestige) || 0)),
+            bestTime: Math.max(0, Math.floor(Number(save.bestTime) || 0)),
+            bestWave: Math.max(1, Math.floor(Number(save.bestWave) || 1)),
+            bestKills: Math.max(0, Math.floor(Number(save.bestKills) || 0)),
+            pvpWins: Math.max(0, Math.floor(Number(save.pvpWins) || 0)),
+            pvpKills: Math.max(0, Math.floor(Number(save.pvpKills) || 0)),
+            muted: !!save.muted,
+            difficulty: save.difficulty,
+            skin: save.skin,
+            unlockedSkins: Array.isArray(save.unlockedSkins) ? save.unlockedSkins : ["cyan"],
+            meta: { ...DEFAULT_SAVE.meta, ...(save.meta || {}) }
+          }
+        };
+      }
+
+      function buildCloudPayload() {
+        return {
+          ...buildPlainCloudData(),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+      }
+
+      let lastPersistTs = 0;
+      let lastCloudTs = 0;
+      let cloudSaveTimer = null;
+      let cloudSnapshotReady = false;
+
+      function flushPendingCloudSaveOnClose() {
+        if (!fbUser || !cloudSnapshotReady || (!cloudDirty && !cloudSaveTimer)) return;
+        const data = buildPlainCloudData();
+        const fields = {};
+        Object.keys(data).forEach(k => { fields[k] = toFirestoreValue(data[k]); });
+        const mask = Object.keys(data).map(k => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join("&");
+        const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/players/${encodeURIComponent(fbUser.uid)}?${mask}&key=${FIREBASE_CONFIG.apiKey}`;
+        const headers = { "Content-Type": "application/json" };
+        if (cachedIdToken) headers["Authorization"] = `Bearer ${cachedIdToken}`;
         try {
-          await client.from("player_profiles").upsert({
-            id: auth.userId,
-            username: auth.username || "Игрок",
-            prestige: save.prestige || 0,
-            best_wave: save.bestWave || 1,
-            best_kills: save.bestKills || 0,
-            pvp_wins: save.pvpWins || 0,
-            save,
-            updated_at: new Date().toISOString()
-          });
+          fetch(url, {
+            method: "PATCH",
+            headers,
+            body: JSON.stringify({ fields }),
+            keepalive: true
+          }).catch(() => {});
         } catch (_) {}
       }
 
-      async function restoreSessionOnLoad() { return; }
-      async function _unused_restoreSessionOnLoad() {
-        const client = getSupabase();
-        if (!client) return;
-        try {
-          const { data } = await client.auth.getSession();
-          const user = data?.session?.user;
-          if (!user) return;
-          auth.userId = user.id;
-          auth.username = user.user_metadata?.username || auth.username || "Игрок";
-          safeWriteJson(AUTH_KEY, auth);
-          const { data: prof } = await client.from("player_profiles").select("username, save").eq("id", user.id).maybeSingle();
-          if (prof) {
-            if (prof.username) auth.username = prof.username;
-            if (prof.save) {
-              save = normalizeSave(prof.save);
-              safeWriteJson(SAVE_KEY, save);
-            }
+      function persist(forceCloud = false) {
+        lastPersistTs = performance.now();
+        // If signed in to Firebase, NEVER store/trust progress in localStorage!
+        if (fbUser && fbDb) {
+          cloudDirty = true;
+          if (!cloudSnapshotReady) return;
+          if (forceCloud || performance.now() - lastCloudTs > 1800) {
+            clearTimeout(cloudSaveTimer);
+            cloudSaveTimer = null;
+            lastCloudTs = performance.now();
+            cloudSave();
+          } else if (!cloudSaveTimer) {
+            cloudSaveTimer = setTimeout(() => {
+              cloudSaveTimer = null;
+              lastCloudTs = performance.now();
+              cloudSave();
+            }, 1200);
           }
-          refreshMenuStats();
-        } catch (_) {}
+          return;
+        }
+        // Guest mode: localStorage only
+        safeWriteJson(SAVE_KEY, save);
+      }
+
+      async function cloudSave() {
+        if (!fbDb || !fbUser || !cloudSnapshotReady) return;
+        if (!cachedIdToken) await refreshIdToken(fbUser);
+        const snapshotData = buildCloudPayload();
+        cloudDirty = false;
+        try {
+          await fbDb.collection("players").doc(fbUser.uid).set(snapshotData, { merge: true });
+        } catch (err) {
+          cloudDirty = true;
+          console.warn("Firestore save failed:", err);
+        }
+      }
+
+      function detachProfileListener() {
+        if (fbProfileUnsub) { fbProfileUnsub(); fbProfileUnsub = null; }
+        cloudSnapshotReady = false;
+        lockedCloudUsername = "";
+        cloudDirty = false;
+        if (cloudSaveTimer) { clearTimeout(cloudSaveTimer); cloudSaveTimer = null; }
+      }
+
+      function fallbackNameFromUser(user) {
+        if (user && user.displayName && user.displayName.trim()) return user.displayName.trim();
+        if (user && user.email) {
+          const raw = user.email.split("@")[0];
+          try { return decodeURIComponent(raw.replace(/_/g, "%")); } catch (_) { return raw; }
+        }
+        return "Игрок";
+      }
+
+      function attachProfileListener(user) {
+        detachProfileListener();
+        if (!fbDb || !user) return;
+        const ref = fbDb.collection("players").doc(user.uid);
+        fbProfileUnsub = ref.onSnapshot(async (snap) => {
+          if (snap.exists) {
+            if (snap.metadata && snap.metadata.hasPendingWrites && cloudDirty) return;
+            const data = snap.data() || {};
+            const cloudName = (typeof data.username === "string" && data.username.trim()) ? data.username.trim() : "";
+            if (cloudName) {
+              lockedCloudUsername = cloudName;
+              auth.username = cloudName;
+            } else {
+              auth.username = fallbackNameFromUser(user);
+            }
+            if (data.save && typeof data.save === "object") {
+              const remoteSave = normalizeSave(data.save);
+              if (cloudDirty || run) {
+                // Не откатываем локальные рекорды во время активного забега / несохранённой записи
+                save.prestige = Math.max(save.prestige, remoteSave.prestige, Number(data.prestige) || 0);
+                save.bestWave = Math.max(save.bestWave, remoteSave.bestWave, Number(data.bestWave) || 1);
+                save.bestKills = Math.max(save.bestKills, remoteSave.bestKills, Number(data.bestKills) || 0);
+                save.bestTime = Math.max(save.bestTime, remoteSave.bestTime, Number(data.bestTime) || 0);
+                if (!cloudDirty) {
+                  save.stars = remoteSave.stars;
+                  save.meta = remoteSave.meta;
+                  save.skin = remoteSave.skin;
+                  save.unlockedSkins = remoteSave.unlockedSkins;
+                  save.muted = remoteSave.muted;
+                  save.difficulty = remoteSave.difficulty;
+                }
+              } else {
+                save = remoteSave;
+                save.prestige = Math.max(save.prestige, Number(data.prestige) || 0);
+                save.bestWave = Math.max(save.bestWave, Number(data.bestWave) || 1);
+                save.bestKills = Math.max(save.bestKills, Number(data.bestKills) || 0);
+                save.bestTime = Math.max(save.bestTime, Number(data.bestTime) || 0);
+              }
+            }
+            const hadDirty = cloudDirty;
+            cloudSnapshotReady = true;
+            if (hadDirty) cloudSave();
+            refreshMenuStats();
+            if (state === "shop") renderShop();
+          } else if (!isRegistering) {
+            // New account doc: start completely clean (never copy guest localStorage)
+            save = normalizeSave(DEFAULT_SAVE);
+            const initName = fallbackNameFromUser(user);
+            lockedCloudUsername = initName;
+            auth.username = initName;
+            try {
+              await ref.set(buildCloudPayload());
+              cloudSnapshotReady = true;
+            } catch (err) {
+              cloudSnapshotReady = false;
+              console.warn("Firestore init failed:", err);
+            }
+            refreshMenuStats();
+          }
+        }, (err) => {
+          console.warn("Firestore profile listener error:", err);
+        });
+      }
+
+      function restoreSessionOnLoad() {
+        if (!fbAuth) return;
+        fbAuth.onAuthStateChanged(async (user) => {
+          if (user) {
+            fbUser = user;
+            auth.userId = user.uid;
+            await refreshIdToken(user);
+            if (!isRegistering) {
+              auth.username = fallbackNameFromUser(user);
+              try { localStorage.removeItem(AUTH_KEY); } catch (_) {}
+              attachProfileListener(user);
+              refreshMenuStats();
+            }
+          } else if (!isRegistering) {
+            detachProfileListener();
+            cachedIdToken = null;
+            fbUser = null;
+            auth.userId = "";
+            auth.username = "";
+            save = normalizeSave(safeReadJson(SAVE_KEY, DEFAULT_SAVE));
+            refreshMenuStats();
+          }
+        });
       }
 
       function allMetaMaxed() {
@@ -1594,7 +1806,11 @@
         document.getElementById("bestTimeVal").textContent = formatTime(save.bestTime);
         document.getElementById("bestWaveVal").textContent = String(save.bestWave);
         document.getElementById("bankStarsVal").textContent = `${save.stars} ★`;
-        document.getElementById("menuUserLabel").textContent = "💾 Всё сохраняется локально на устройстве";
+        document.getElementById("menuUserLabel").textContent = fbUser && auth.username
+          ? `☁ ${auth.username}`
+          : "💾 Гость · локально";
+        const authBtnEl = document.getElementById("openAuthBtn");
+        if (authBtnEl) authBtnEl.textContent = fbUser ? "👤 Профиль" : "👤 Войти";
         const pb = document.getElementById("menuPrestigeBadge");
         if (save.prestige > 0) {
           pb.style.display = "inline-block";
@@ -1906,6 +2122,10 @@
         safeWriteJson(SAVE_KEY, save);
       }
 
+      function detachLbListener() {
+        if (fbLbUnsub) { fbLbUnsub(); fbLbUnsub = null; }
+      }
+
       function openLeaderboard() {
         hideAllOverlays();
         lbOverlay.classList.remove("hidden");
@@ -1916,25 +2136,29 @@
       function openAuth(tab = "login") {
         authTab = tab === "reg" ? "reg" : "login";
         authMsg.textContent = ""; authMsg.className = "auth-msg";
-        sbUrlInput.value = auth.sbUrl || SUPABASE_URL || "";
-        sbKeyInput.value = auth.sbKey || SUPABASE_ANON_KEY || "";
         hideAllOverlays();
         renderAuthModal();
         authOverlay.classList.remove("hidden");
       }
 
       function renderAuthModal() {
-        (document.getElementById("tabLogin") || document.createElement("button")).classList.toggle("active", authTab === "login");
-        (document.getElementById("tabReg") || document.createElement("button")).classList.toggle("active", authTab === "reg");
-        (document.getElementById("logoutBtn") || document.createElement("button")).style.display = auth.userId ? "block" : "none";
+        document.getElementById("tabLogin").classList.toggle("active", authTab === "login");
+        document.getElementById("tabReg").classList.toggle("active", authTab === "reg");
+        document.getElementById("logoutBtn").style.display = fbUser ? "block" : "none";
         const body = document.getElementById("authBody");
         const isReg = authTab === "reg";
+        if (fbUser) {
+          document.getElementById("authSubtitle").textContent = `Вы вошли как: ${auth.username}`;
+          body.innerHTML = `<div style="font-size:12.5px;color:var(--green);margin-bottom:12px;padding:10px;border-radius:10px;background:rgba(46,229,157,0.1);border:1px solid rgba(46,229,157,0.3)">✓ Прогресс, звёзды и рекорды привязаны к облачному аккаунту и не читаются из localStorage.</div>`;
+          return;
+        }
+        document.getElementById("authSubtitle").textContent = "Только имя и пароль · синхронизация в облаке";
         body.innerHTML = `
           <div class="form-stack">
             <label>Имя игрока (3–20 символов)</label>
-            <input class="field-input" id="authUserInput" maxlength="20" placeholder="Например, NeonKing" value="${isReg ? "" : (auth.username || "")}" />
+            <input class="field-input" id="authUserInput" maxlength="20" autocomplete="username" placeholder="Например, NeonKing" value="${isReg ? "" : escapeHtml(auth.username)}" />
             <label>Пароль (от 6 символов)</label>
-            <input class="field-input" id="authPassInput" type="password" maxlength="64" placeholder="••••••••" />
+            <input class="field-input" id="authPassInput" type="password" maxlength="64" autocomplete="${isReg ? "new-password" : "current-password"}" placeholder="••••••••" />
             <button class="primary-btn" id="authSubmitBtn" style="margin-top:4px;padding:11px">
               ${isReg ? "Зарегистрироваться" : "Войти"}
             </button>
@@ -1943,19 +2167,13 @@
       }
 
       async function submitAuth(isReg) {
-        if (sbUrlInput.value.trim()) auth.sbUrl = normalizeSbUrl(sbUrlInput.value);
-        if (sbKeyInput.value.trim()) auth.sbKey = sbKeyInput.value.trim();
-        safeWriteJson(AUTH_KEY, auth);
-
-        const client = getSupabase();
-        if (!client) {
+        if (!fbReady || !fbAuth || !fbDb) {
           authMsg.className = "auth-msg err";
-          authMsg.textContent = "Вставь Project URL и Anon Key в «⚙️ Подключение Supabase» ниже.";
+          authMsg.textContent = "Firebase не загрузился. Проверь интернет и обнови страницу.";
           return;
         }
-
-        const username = document.getElementById("authUserInput").value.trim();
-        const password = document.getElementById("authPassInput").value;
+        const username = (document.getElementById("authUserInput").value || "").trim();
+        const password = document.getElementById("authPassInput").value || "";
         if (username.length < 3 || username.length > 20) {
           authMsg.className = "auth-msg err";
           authMsg.textContent = "Имя должно быть от 3 до 20 символов.";
@@ -1966,74 +2184,103 @@
           authMsg.textContent = "Пароль должен быть от 6 символов.";
           return;
         }
-
+        const btn = document.getElementById("authSubmitBtn");
+        if (btn) btn.disabled = true;
+        authMsg.className = "auth-msg";
+        authMsg.textContent = isReg ? "Создание аккаунта..." : "Вход...";
+        if (isReg) isRegistering = true;
         try {
           const email = nameToEmail(username);
-          const result = isReg
-            ? await client.auth.signUp({ email, password, options: { data: { username } } })
-            : await client.auth.signInWithPassword({ email, password });
-
-          if (result.error) throw result.error;
-          const user = result.data?.user;
-          if (!user) throw new Error("Не удалось получить профиль пользователя");
-
-          if (isReg && !result.data?.session) {
-            throw new Error("Аккаунт создан, но в Supabase включено подтверждение email (Confirm email). Выключи его в Authentication → Sign In / Providers → Email.");
-          }
-
-          auth.userId = user.id;
-          auth.username = user.user_metadata?.username || username;
-          safeWriteJson(AUTH_KEY, auth);
-
-          // Strict per-account isolation: NEVER inherit previous account's or guest's local progress!
+          const cred = isReg
+            ? await fbAuth.createUserWithEmailAndPassword(email, password)
+            : await fbAuth.signInWithEmailAndPassword(email, password);
+          const user = cred.user;
+          let cloudWarn = "";
+          await refreshIdToken(user);
           if (isReg) {
-            resetLocalSaveClean();
-            await cloudSave();
-          } else {
-            const { data: prof } = await client.from("player_profiles").select("username, save").eq("id", user.id).maybeSingle();
-            if (prof && prof.save && typeof prof.save === "object") {
-              save = normalizeSave(prof.save);
-              safeWriteJson(SAVE_KEY, save);
-              if (prof.username) { auth.username = prof.username; safeWriteJson(AUTH_KEY, auth); }
-            } else {
-              resetLocalSaveClean();
-              await cloudSave();
+            try { await user.updateProfile({ displayName: username }); } catch (_) {}
+            fbUser = user;
+            auth.userId = user.uid;
+            auth.username = username;
+            lockedCloudUsername = username;
+            save = normalizeSave(DEFAULT_SAVE);
+            try {
+              await fbDb.collection("players").doc(user.uid).set(buildCloudPayload());
+              cloudSnapshotReady = true;
+            } catch (dbErr) {
+              cloudSnapshotReady = false;
+              console.warn("Firestore initial write failed:", dbErr);
+              cloudWarn = " (проверь Rules в Firestore)";
             }
+          } else {
+            fbUser = user;
+            auth.userId = user.uid;
+            lockedCloudUsername = "";
+            auth.username = (user.displayName && user.displayName.trim()) ? user.displayName.trim() : username;
           }
-
-          // Immediately redirect back to the main screen on successful login/register
+          isRegistering = false;
+          try { localStorage.removeItem(AUTH_KEY); } catch (_) {}
+          attachProfileListener(user);
           hideAllOverlays();
           refreshMenuStats();
           menuOverlay.classList.remove("hidden");
           state = "menu";
-          showToast(isReg ? `Аккаунт ${auth.username} создан!` : `Добро пожаловать, ${auth.username}!`, 2000);
+          showToast(isReg ? `Аккаунт ${auth.username} создан!${cloudWarn}` : `Добро пожаловать, ${auth.username}!`, cloudWarn ? 3200 : 2000);
         } catch (err) {
+          isRegistering = false;
+          const code = err && err.code ? err.code : "";
           authMsg.className = "auth-msg err";
-          authMsg.textContent = err?.message || "Ошибка входа в Supabase";
+          if (code === "auth/email-already-in-use") authMsg.textContent = "Это имя уже занято.";
+          else if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") authMsg.textContent = "Неверное имя или пароль.";
+          else if (code === "auth/weak-password") authMsg.textContent = "Пароль слишком простой (минимум 6 символов).";
+          else if (code === "auth/operation-not-allowed") authMsg.textContent = "Включи Email/Password в Firebase Console → Authentication.";
+          else authMsg.textContent = err?.message || "Ошибка авторизации Firebase.";
+        } finally {
+          if (btn) btn.disabled = false;
         }
       }
 
-      async function loadLeaderboard(body) {
-        const client = getSupabase();
-        if (!client) {
-          body.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:10px">Локальный рекорд: <strong>Волна ${save.bestWave}</strong> · <strong>Престиж ${save.prestige}</strong> · <strong>Киллов: ${save.bestKills}</strong>.<br>Подключи Supabase ниже, чтобы видеть онлайн-лидеров.</div>`;
+      function loadLeaderboard(body) {
+        detachLbListener();
+        if (!fbReady || !fbDb) {
+          body.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:10px">Firebase не загрузился. Локальный рекорд: <strong>Волна ${save.bestWave}</strong> · <strong>Пр. ${save.prestige}</strong> · <strong>Киллы: ${save.bestKills}</strong></div>`;
           return;
         }
-        try {
-          const { data, error } = await client
-            .from("player_profiles")
-            .select("username, prestige, best_wave, best_kills")
-            .order("prestige", { ascending: false })
-            .order("best_wave", { ascending: false })
-            .order("best_kills", { ascending: false })
-            .limit(20);
-          if (error) throw error;
-          const rows = (data || []).map((p, i) => `
-            <tr><td>${i + 1}</td><td>${p.username}</td><td>${p.prestige}</td><td>${p.best_wave}</td><td>${p.best_kills || 0}</td></tr>`).join("");
-          body.innerHTML = `<table class="lb-table"><thead><tr><th>#</th><th>Игрок</th><th>Пр.</th><th>Волна</th><th>Киллы</th></tr></thead><tbody>${rows || '<tr><td colspan="5">Пока пусто</td></tr>'}</tbody></table>`;
-        } catch (_) {
-          body.innerHTML = `<div style="font-size:12px;color:var(--crimson);padding:10px">Не удалось загрузить лидеров. Проверь SQL таблицу player_profiles.</div>`;
-        }
+        fbLbUnsub = fbDb.collection("players").orderBy("prestige", "desc").limit(100).onSnapshot((snap) => {
+          const items = [];
+          snap.forEach(doc => {
+            const d = doc.data() || {};
+            items.push({
+              id: doc.id,
+              username: d.username || "Игрок",
+              prestige: Number(d.prestige) || 0,
+              bestWave: Number(d.bestWave) || 1,
+              bestKills: Number(d.bestKills) || 0,
+              bestTime: Number(d.bestTime) || 0
+            });
+          });
+          items.sort((a, b) =>
+            b.prestige - a.prestige ||
+            b.bestWave - a.bestWave ||
+            b.bestKills - a.bestKills ||
+            b.bestTime - a.bestTime
+          );
+          const rows = items.slice(0, 5).map((p, i) => {
+            const isMe = fbUser && p.id === fbUser.uid;
+            const isLeader = i === 0;
+            const displayName = (isMe && (!p.username || p.username === "Игрок") && auth.username && auth.username !== "Игрок")
+              ? auth.username
+              : p.username;
+            const rankCell = isLeader ? `<span class="lb-crown" title="Лидер">👑</span>` : `${i + 1}`;
+            const rowClass = isLeader ? ' class="leader-row"' : "";
+            const rowStyle = isMe ? "color:var(--gold);font-weight:800" : (isLeader ? "font-weight:800" : "");
+            return `<tr${rowClass} style="${rowStyle}"><td>${rankCell}</td><td>${escapeHtml(displayName)}</td><td>${p.prestige}</td><td>${p.bestWave}</td><td>${p.bestKills}</td><td>${formatTime(p.bestTime)}</td></tr>`;
+          }).join("");
+          body.innerHTML = `<table class="lb-table"><thead><tr><th>#</th><th>Игрок</th><th>Пр.</th><th>Волна</th><th>Киллы</th><th>Время</th></tr></thead><tbody>${rows || '<tr><td colspan="6">Пока пусто</td></tr>'}</tbody></table>`;
+        }, (err) => {
+          console.warn("Leaderboard error:", err);
+          body.innerHTML = `<div style="font-size:12px;color:var(--crimson);padding:10px">Нет доступа к Firestore. Проверь правила Rules в Firebase Console.</div>`;
+        });
       }
 
       // === LEVEL UP ===
@@ -3667,9 +3914,9 @@
         requestAnimationFrame(loop);
       }
 
-      // Unload autosave
-      window.addEventListener("beforeunload", () => { if (run) syncRunRecords(true); else persist(false); disconnectWS(); });
-      window.addEventListener("pagehide", () => { if (run) syncRunRecords(true); else persist(false); });
+      // Unload autosave with keepalive REST fallback
+      window.addEventListener("beforeunload", () => { if (run) syncRunRecords(true); else persist(false); flushPendingCloudSaveOnClose(); disconnectWS(); });
+      window.addEventListener("pagehide", () => { if (run) syncRunRecords(true); else persist(false); flushPendingCloudSaveOnClose(); });
 
       // Events
       window.addEventListener("keydown", (e) => {
@@ -3743,28 +3990,30 @@
 
       (document.getElementById("openAuthBtn") || document.createElement("button")).addEventListener("click", () => openAuth("login"));
       (document.getElementById("openLbBtn") || document.createElement("button")).addEventListener("click", openLeaderboard);
-      (document.getElementById("closeAuthBtn") || document.createElement("button")).addEventListener("click", () => {
-        if (sbUrlInput.value.trim()) auth.sbUrl = normalizeSbUrl(sbUrlInput.value);
-        if (sbKeyInput.value.trim()) auth.sbKey = sbKeyInput.value.trim();
-        safeWriteJson(AUTH_KEY, auth);
+      document.getElementById("closeAuthBtn").addEventListener("click", () => {
         authOverlay.classList.add("hidden"); menuOverlay.classList.remove("hidden"); state = "menu"; refreshMenuStats();
       });
-      (document.getElementById("logoutBtn") || document.createElement("button")).addEventListener("click", async () => {
-        const client = getSupabase();
-        if (client) { try { await client.auth.signOut(); } catch (_) {} }
+      document.getElementById("logoutBtn").addEventListener("click", async () => {
+        if (fbUser && cloudSnapshotReady && cloudDirty) {
+          try { await cloudSave(); } catch (_) {}
+        }
+        detachLbListener();
+        detachProfileListener();
+        if (fbAuth) { try { await fbAuth.signOut(); } catch (_) {} }
+        cachedIdToken = null;
+        fbUser = null;
         auth.userId = ""; auth.username = "";
-        safeWriteJson(AUTH_KEY, auth);
-        resetLocalSaveClean();
+        save = normalizeSave(safeReadJson(SAVE_KEY, DEFAULT_SAVE));
         hideAllOverlays();
         refreshMenuStats();
         menuOverlay.classList.remove("hidden");
         state = "menu";
         showToast("Вы вышли из аккаунта", 1600);
       });
-      (document.getElementById("tabLogin") || document.createElement("button")).addEventListener("click", () => { authTab = "login"; renderAuthModal(); });
-      (document.getElementById("tabReg") || document.createElement("button")).addEventListener("click", () => { authTab = "reg"; renderAuthModal(); });
-      (document.getElementById("refreshLbBtn") || document.createElement("button")).addEventListener("click", openLeaderboard);
-      (document.getElementById("closeLbBtn") || document.createElement("button")).addEventListener("click", () => { lbOverlay.classList.add("hidden"); menuOverlay.classList.remove("hidden"); state = "menu"; });
+      document.getElementById("tabLogin").addEventListener("click", () => { authTab = "login"; authMsg.textContent = ""; renderAuthModal(); });
+      document.getElementById("tabReg").addEventListener("click", () => { authTab = "reg"; authMsg.textContent = ""; renderAuthModal(); });
+      document.getElementById("refreshLbBtn").addEventListener("click", openLeaderboard);
+      document.getElementById("closeLbBtn").addEventListener("click", () => { detachLbListener(); lbOverlay.classList.add("hidden"); menuOverlay.classList.remove("hidden"); state = "menu"; });
 
       refreshMenuStats();
       // Hard-block pinch & double-tap zoom on mobile browsers
@@ -3786,7 +4035,10 @@
       }, { passive: false });
 
       document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) {
+        if (document.visibilityState === "hidden") {
+          if (run) syncRunRecords(true);
+          flushPendingCloudSaveOnClose();
+        } else {
           const client = getSupabase();
           try { if (client && client.realtime && typeof client.realtime.connect === "function") client.realtime.connect(); } catch (_) {}
           if (selectedMode !== "solo") ensureLobby();
