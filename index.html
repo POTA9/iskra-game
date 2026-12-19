@@ -487,7 +487,7 @@
 
       <div class="live-board" id="liveBoard">
         <div class="lb-title" id="liveBoardTitle">PVP · КИЛЛЫ</div>
-        <div id="liveBoardNet" style="font-size:10px;font-weight:800;margin:2px 0 6px;letter-spacing:.3px;color:#38bdf8;">● RTDB · Бельгия</div>
+        <div id="liveBoardNet" style="font-size:10px;font-weight:800;margin:2px 0 6px;letter-spacing:.3px;color:#38bdf8;">● RTDB </div>
         <div id="liveBoardRows"></div>
       </div>
     </div>
@@ -1286,7 +1286,7 @@
         const all = p2pAllOpen();
         const some = p2pHasOpen();
         const txt = all ? "P2P ✓ (прямой)" : (some ? "P2P + RTDB ✓" : "RTDB · EU ✓");
-        const hudTxt = all ? "● P2P прямой" : (some ? "● P2P + RTDB" : "● RTDB · Бельгия");
+        const hudTxt = all ? "● P2P прямой" : (some ? "● P2P + RTDB" : "● RTDB");
         const col = all ? "#4ade80" : (some ? "#a3e635" : "#38bdf8");
         const el = document.getElementById("connStatus");
         if (el && activeRoomId) { el.textContent = txt; el.style.color = col; }
