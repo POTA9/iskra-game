@@ -1935,15 +1935,20 @@
           const nowMs = Date.now();
           Object.keys(all).forEach(id => {
             const d = all[id] || {};
-            if (d.mode !== selectedMode) return;
             const upd = Number(d.updatedAt) || 0;
-            if (upd && nowMs - upd > 180000) return;
-            if (d.phase === "ended") return;
             const plMap = d.players && typeof d.players === "object" ? d.players : {};
             const freshPlayers = Object.values(plMap).filter(pl => pl && (!pl.lastSeen || nowMs - pl.lastSeen < 15000));
-            if (freshPlayers.length === 0) return;
             const realLiving = freshPlayers.filter(pl => pl.alive && !pl.spectator).length;
-            if (d.mode === "coop" && realLiving <= 0) return;
+            const isDeadCoop = d.mode === "coop" && realLiving <= 0;
+            const isExpired = upd && nowMs - upd > 180000;
+            const isEmpty = freshPlayers.length === 0 && (!upd || nowMs - upd > 15000);
+            if (d.phase === "ended" || isDeadCoop || isExpired || isEmpty) {
+              if (id !== activeRoomId) {
+                fbRtdb.ref("rooms").child(id).remove().catch(() => {});
+              }
+              return;
+            }
+            if (d.mode !== selectedMode) return;
             rows.push({ id, ...d, livingCount: realLiving || freshPlayers.length });
           });
           if (lobbyCount) lobbyCount.textContent = String(rows.length);
@@ -2094,13 +2099,11 @@
           const pRef = roomRef.child("players").child(myKey);
           try { pRef.onDisconnect().cancel(); } catch (_) {}
           if (peers.size === 0) {
-            roomRef.update({
-              phase: currentNetMode === "coop" ? "ended" : "waiting",
-              livingCount: 0,
-              updatedAt: Date.now()
-            }).catch(() => {});
+            try { roomRef.onDisconnect().cancel(); } catch (_) {}
+            roomRef.remove().catch(() => {});
+          } else {
+            pRef.remove().catch(() => {});
           }
-          pRef.remove().catch(() => {});
         }
         sbChannel = null; ws = null; peers.clear();
         activeRoomId = ""; activeRoomData = null;
@@ -2129,6 +2132,7 @@
         inWaitingRoom = false;
         roomPhase = "playing";
         hideAllOverlays();
+        collectedGemKeys.clear(); _gemSeq = 0; coopSyncTimer = 0; lastTs = 0;
         newRun();
         // Spawn all real players evenly on a tight circle near center so everyone sees each other immediately!
         const list = Array.isArray(rosterIds) && rosterIds.length ? rosterIds : getRoomParticipants().map(p => p.id);
@@ -2364,10 +2368,12 @@
             if (!isRoomHost() && r.world && r.world.ts) {
               applyCoopWorldSnapshot(r.world);
             }
-            if (r.phase === "ended") {
+            if (r.phase === "ended" && run.time > 0.4) {
+              const delRef = fbRtdb && activeRoomId ? fbRtdb.ref("rooms").child(activeRoomId) : null;
               syncRunRecords(true);
-              showToast("Команда пала — возврат в меню", 2400);
+              showToast("Команда пала — комната удалена", 2400);
               exitToMenu();
+              if (delRef) delRef.remove().catch(() => {});
               return;
             }
             if (r.paused && state === "playing") {
@@ -2400,6 +2406,7 @@
           if (snapData.difficulty && DIFFICULTIES.some(d => d.id === snapData.difficulty)) {
             save.difficulty = snapData.difficulty;
           }
+          collectedGemKeys.clear(); _gemSeq = 0; coopSyncTimer = 0; lastTs = 0;
           hideAllOverlays();
           newRun();
           run.spectating = joinAsSpec;
@@ -3051,11 +3058,8 @@
       }
 
       function exitToMenu() {
-        if (fbRtdb && activeRoomId && (currentNetMode === "ffa" || (run && run.mode === "ffa")) && peers.size === 0) {
-          fbRtdb.ref("rooms").child(activeRoomId).update({
-            phase: "waiting",
-            updatedAt: Date.now()
-          }).catch(() => {});
+        if (fbRtdb && activeRoomId && peers.size === 0) {
+          fbRtdb.ref("rooms").child(activeRoomId).remove().catch(() => {});
         }
         disconnectWS();
         collectedGemKeys.clear();
@@ -4006,11 +4010,13 @@
               return;
             }
             if (fbRtdb && activeRoomId) {
-              fbRtdb.ref("rooms").child(activeRoomId).update({
+              const delRef = fbRtdb.ref("rooms").child(activeRoomId);
+              delRef.update({
                 phase: "ended",
                 livingCount: 0,
                 updatedAt: Date.now()
               }).catch(() => {});
+              setTimeout(() => { delRef.remove().catch(() => {}); }, 250);
             }
             syncRunRecords(true);
             showToast("Команда пала — возврат в меню", 2600);
