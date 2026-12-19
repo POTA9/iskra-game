@@ -2,7 +2,7 @@
 
 Браузерный неоновый roguelike-шутер в одном файле (`index.html`). Работает полностью локально без сервера и базы данных — весь прогресс, рекорды, звёзды, скины и престиж автоматически сохраняются в `localStorage`.
 
-🎮 **Играть онлайн:** [pota9.github.io/iskra-game](https://www.google.com/search?q=https%3A%2F%2Fpota9.github.io%2Fiskra-game%2F)
+🎮 [**Играть онлайн:**](https://pota9.github.io/iskra-game/) 
 
 ## Что внутри
 
