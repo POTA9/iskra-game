@@ -1713,9 +1713,9 @@
 
       function newRun() {
         const diff = getDiff();
+        const mode = selectedMode;
         const isFairPvp = mode === "ffa";
         const maxHp = isFairPvp ? 120 : (95 + save.meta.hp * 15);
-        const mode = selectedMode;
         run = {
           mode, diff,
           time: 0, matchDuration: mode === "ffa" ? 120 : 0,
