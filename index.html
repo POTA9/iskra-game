@@ -85,6 +85,14 @@
       padding: 8px 10px; font-size: 11px; z-index: 11; pointer-events: none; display: none;
     }
     .live-board.active { display: block; }
+    .live-board.is-pvp {
+      top: auto; right: auto; bottom: 58px; left: 14px;
+      width: auto; min-width: 0; padding: 5px 10px;
+      border-radius: 999px; background: rgba(9, 15, 30, 0.68);
+    }
+    .live-board.is-pvp .lb-title,
+    .live-board.is-pvp #liveBoardRows { display: none !important; }
+    .live-board.is-pvp #liveBoardNet { margin: 0 !important; font-size: 10.5px !important; white-space: nowrap; }
     .lb-title { font-weight: 800; color: var(--cyan); margin-bottom: 5px; letter-spacing: 0.4px; }
     .lb-row { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; color: var(--text); }
     .lb-row.me { color: var(--gold); font-weight: 800; }
@@ -425,7 +433,7 @@
       .dash-btn { width: 64px; height: 64px; min-height: 64px; }
       .field-input { font-size: 16px; }
       .hud { touch-action: none; }
-      .live-board { top: 118px !important; right: 10px !important; min-width: 138px !important; padding: 7px 9px !important; font-size: 11px !important; }
+      .live-board { top: auto !important; right: auto !important; bottom: 78px !important; left: 10px !important; width: auto !important; min-width: 0 !important; max-width: 165px !important; padding: 6px 9px !important; font-size: 10.5px !important; }
     }
     .bot-cfg-row { display: none; align-items: center; justify-content: center; gap: 6px; margin: 4px 0 10px; flex-wrap: wrap; }
     .bot-cfg-row.active { display: flex; }
@@ -3175,7 +3183,7 @@
             el.className = "shop-item" + (active ? " equipped" : "");
             el.innerHTML = `
               <div class="shop-item-top"><span style="display:flex;align-items:center;gap:7px">
-                <span style="width:14px;height:14px;border-radius:50%;background:${s.id === 'eclipse' ? '#000' : s.glow};border:${s.id === 'eclipse' ? '1.5px solid #fff6dc' : 'none'};box-shadow:${s.id === 'eclipse' ? '0 0 8px #ffd27d, 0 0 14px rgba(255,170,51,0.75), inset 0 0 2px #fff' : '0 0 10px ' + s.glow};display:inline-block"></span>
+                <span style="width:15px;height:15px;border-radius:50%;background:${s.id === 'eclipse' ? '#000' : s.core};border:${s.id === 'eclipse' ? '1.5px solid #fff6dc' : '2px solid ' + s.glow};box-shadow:${s.id === 'eclipse' ? '0 0 8px #ffd27d, 0 0 14px rgba(255,170,51,0.75), inset 0 0 2px #fff' : '0 0 10px ' + s.glow + (s.id === 'obsidian' ? ', inset 0 0 4px rgba(255,107,53,0.65)' : '')};display:inline-block;flex-shrink:0"></span>
                 ${s.name}
               </span></div>
               <div class="shop-item-desc">${s.desc}</div>
@@ -3532,6 +3540,7 @@
         } else bossBarWrap.classList.remove("active");
 
         if (run.mode !== "solo") {
+          liveBoard.classList.toggle("is-pvp", run.mode === "ffa");
           if (liveBoardTitle) liveBoardTitle.textContent = run.mode === "ffa" ? "PVP · КИЛЛЫ" : "КОМАНДА (КООП)";
           updateConnBadge();
           const entries = [{ name: auth.username || "Ты", kills: run.kills, me: true }];
@@ -5124,7 +5133,10 @@
             drawEclipseDisk(ctx, 14, run.time);
           } else {
             ctx.fillStyle = psk.glow; ctx.shadowColor = psk.glow; ctx.shadowBlur = 16;
-            ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = psk.core;
+            ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, Math.PI * 2); ctx.fill();
           }
           ctx.shadowBlur = 0;
           // HP bar above peer
