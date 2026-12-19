@@ -1248,7 +1248,318 @@
       let pvpFormat = "120"; // "60" | "120" | "300" | "br"
       let fairPlay = true;
       let currentLbTab = "solo"; // "solo" | "coop" | "pvp"
-      let fbRoomUnsub = null, fbRoomPlayersUnsub = null, fbLobbyUnsub = null;
+      let fbRoomUnsub = null, fbRoomPlayersUnsub = null, fbLobbyUnsub = null, fbRtcUnsub = null;
+      const p2pPeers = new Map();
+      const RTC_CFG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] };
+      function p2pHasOpen() {
+        for (const entry of p2pPeers.values()) { if (entry && entry.open) return true; }
+        return false;
+      }
+      function p2pAllOpen() {
+        if (!peers.size) return false;
+        for (const pid of peers.keys()) {
+          const entry = p2pPeers.get(pid);
+          if (!entry || !entry.open) return false;
+        }
+        return true;
+      }
+      function updateConnBadge() {
+        const el = document.getElementById("connStatus");
+        if (!el || !activeRoomId) return;
+        if (p2pAllOpen()) { el.textContent = "P2P ✓ (прямой)"; el.style.color = "#4ade80"; }
+        else if (p2pHasOpen()) { el.textContent = "P2P+RTDB ✓"; el.style.color = "#a3e635"; }
+        else { el.textContent = "RTDB · EU ✓"; el.style.color = "#38bdf8"; }
+      }
+      function p2pSendRaw(obj) {
+        if (!p2pHasOpen()) return 0;
+        const txt = JSON.stringify(obj);
+        let sent = 0;
+        for (const entry of p2pPeers.values()) {
+          if (entry && entry.open && entry.dc && entry.dc.readyState === "open") {
+            try { entry.dc.send(txt); sent++; } catch (_) {}
+          }
+        }
+        return sent;
+      }
+      function closeP2PPeer(peerId) {
+        const entry = p2pPeers.get(peerId);
+        if (!entry) return;
+        try { if (entry.dc) entry.dc.close(); } catch (_) {}
+        try { if (entry.pc) entry.pc.close(); } catch (_) {}
+        p2pPeers.delete(peerId);
+        updateConnBadge();
+      }
+      function cleanupP2P() {
+        if (fbRtcUnsub) { try { fbRtcUnsub(); } catch (_) {} fbRtcUnsub = null; }
+        for (const pid of [...p2pPeers.keys()]) closeP2PPeer(pid);
+        if (fbRtdb && activeRoomId) {
+          const myKey = getMyPlayerKey();
+          if (myKey) {
+            const sigRef = fbRtdb.ref("rooms").child(activeRoomId).child("rtc").child(myKey);
+            try { sigRef.onDisconnect().cancel(); } catch (_) {}
+            sigRef.remove().catch(() => {});
+          }
+        }
+      }
+      function applyFfaBotsSnapshot(r) {
+        if (!run || run.mode !== "ffa" || isRoomHost()) return;
+        const ts = r.botsTs || r.ts || 0;
+        if (ts && ts <= (run._lastBotsTs || 0)) return;
+        if (ts) run._lastBotsTs = ts;
+        if (typeof r.arenaRadius === "number") run.arenaRadius = r.arenaRadius;
+        if (Array.isArray(r.eBullets)) {
+          const pSig = `${r.eBullets.length}|${r.eBullets[0] ? r.eBullets[0].vx : 0}|${r.eBullets[r.eBullets.length - 1] ? r.eBullets[r.eBullets.length - 1].x : 0}`;
+          if (pSig !== run._lastPvpEBulletSig) {
+            run._lastPvpEBulletSig = pSig;
+            run.eBullets = r.eBullets.map(eb => ({
+              x: eb.x, y: eb.y, vx: eb.vx, vy: eb.vy, r: eb.r || 6,
+              dmg: eb.d || 16, life: eb.l || 1, ownerName: eb.n || "", ownerBotId: eb.oid || ""
+            }));
+          }
+        } else {
+          run.eBullets = [];
+          run._lastPvpEBulletSig = "";
+        }
+        if (Array.isArray(r.bots)) {
+          const prevMap = new Map(run.bots.map(pb => [pb.id, pb]));
+          run.bots = r.bots.map((b, idx) => {
+            const bid = b.id || `bot_${idx}`;
+            const prev = prevMap.get(bid);
+            return {
+              id: bid, name: b.n || "Бот",
+              x: prev ? prev.x : b.x, y: prev ? prev.y : b.y,
+              tx: b.x, ty: b.y,
+              vx: 0, vy: 0, hp: b.hp, maxHp: b.m || 110, color: b.c || "#58a6ff",
+              kills: b.k || 0, respawn: b.a ? 0 : (run.isBR ? 999999 : 1), fireCd: 99, r: 13
+            };
+          });
+        }
+      }
+      function applyCoopWorldSnapshot(w) {
+        if (!run || run.mode !== "coop" || isRoomHost() || !w) return;
+        const ts = w.ts || 0;
+        if (ts && ts <= (run._lastWorldTs || 0)) return;
+        if (ts) run._lastWorldTs = ts;
+        if (typeof w.wave === "number") run.wave = w.wave;
+        if (typeof w.time === "number" && Math.abs(w.time - run.time) > 0.8) run.time = w.time;
+        if (Array.isArray(w.props)) {
+          run.props = w.props.map(pr => ({
+            kind: pr.k || "crystal", x: pr.x, y: pr.y, r: pr.r || 16,
+            hp: pr.hp || 999, maxHp: pr.m || 999, life: pr.l || 10, spin: pr.sp || 0
+          }));
+        }
+        run.comet = w.comet ? {
+          x: w.comet.x, y: w.comet.y, vx: w.comet.vx, vy: w.comet.vy,
+          r: w.comet.r || 15, hp: w.comet.hp, maxHp: w.comet.m, life: w.comet.l
+        } : null;
+        if (Array.isArray(w.enemies)) {
+          const prevE = new Map(run.enemies.filter(pe => pe.id).map(pe => [pe.id, pe]));
+          run.enemies = w.enemies.map(e => {
+            const prev = e.id ? prevE.get(e.id) : null;
+            return {
+              id: e.id, type: e.t || "runner",
+              x: prev ? prev.x : e.x, y: prev ? prev.y : e.y,
+              tx: e.x, ty: e.y, vx: 0, vy: 0,
+              r: e.r || 14, hp: e.hp, maxHp: e.m || e.hp, dmg: e.d || 12,
+              speed: e.s || 80, color: e.c || "#ff5c8a",
+              isBoss: !!e.b || e.t === "boss",
+              bossDef: e.bd || null,
+              enraged: !!e.en, elite: !!e.el,
+              shield: e.sh || 0, maxShield: e.ms || 0,
+              name: e.n || "", shootCd: 99, fireCd: 99, flash: 0
+            };
+          });
+        }
+        if (Array.isArray(w.eBullets)) {
+          const bSig = `${w.eBullets.length}|${w.eBullets[0] ? w.eBullets[0].vx : 0}|${w.eBullets[w.eBullets.length - 1] ? w.eBullets[w.eBullets.length - 1].x : 0}`;
+          if (bSig !== run._lastEBulletSig) {
+            run._lastEBulletSig = bSig;
+            run.eBullets = w.eBullets.map(eb => ({
+              x: eb.x, y: eb.y, vx: eb.vx, vy: eb.vy, r: eb.r || 6,
+              dmg: eb.d || 10, life: eb.l || 1, ownerName: eb.n || ""
+            }));
+          }
+        } else if (Array.isArray(w.enemies)) {
+          run.eBullets = [];
+          run._lastEBulletSig = "";
+        }
+        if (Array.isArray(w.hazards)) {
+          run.hazards = w.hazards.map(hz => ({
+            x: hz.x, y: hz.y, r: hz.r || 60, fuse: hz.f || 0.5,
+            maxFuse: hz.mf || 1, dmg: hz.d || 15, source: hz.s || ""
+          }));
+        }
+        if (Array.isArray(w.ePools)) {
+          run.ePools = w.ePools.map(ep => ({
+            x: ep.x, y: ep.y, r: ep.r || 50, life: ep.l || 1,
+            tick: 0.4, dmg: ep.d || 8, source: ep.s || ""
+          }));
+        }
+        if (Array.isArray(w.beams)) {
+          run.beams = w.beams.map(bm => ({
+            x1: bm.x1, y1: bm.y1, x2: bm.x2, y2: bm.y2,
+            color: bm.c || "#fde047", width: bm.w || 5, life: bm.l || 0.2, maxLife: bm.ml || 0.2
+          }));
+        }
+        if (Array.isArray(w.gems)) {
+          run.gems = w.gems.map(g => ({ x: g.x, y: g.y, val: g.v || 0, kind: g.k || "xp", big: !!g.b }));
+        }
+        if (Array.isArray(w.pickups)) {
+          run.pickups = w.pickups.map(pk => ({ x: pk.x, y: pk.y, kind: pk.k || "med", life: pk.l || 10 }));
+        }
+      }
+      function handleP2PMessage(fromId, msg) {
+        if (!msg || typeof msg !== "object") return;
+        const myKey = getMyPlayerKey();
+        const now = performance.now();
+        if (msg.type === "state") {
+          let pr = peers.get(fromId);
+          if (!pr) {
+            pr = {
+              id: fromId, mode: currentNetMode, name: msg.name || "Игрок", skin: msg.skin || "cyan",
+              prestige: msg.prestige || 0, x: msg.x || 0, y: msg.y || 0, tx: msg.x || 0, ty: msg.y || 0,
+              vx: msg.vx || 0, vy: msg.vy || 0, hp: msg.hp ?? 100, maxHp: msg.maxHp || 100,
+              kills: msg.kills || 0, alive: !!msg.alive, spectator: !!msg.spectator,
+              inLevelUp: !!msg.inLevelUp, hasState: true, inPresence: true, lastSeen: now
+            };
+            peers.set(fromId, pr);
+          } else {
+            if (msg.name) pr.name = msg.name;
+            if (msg.skin) pr.skin = msg.skin;
+            pr.tx = msg.x ?? pr.tx; pr.ty = msg.y ?? pr.ty;
+            pr.vx = msg.vx ?? pr.vx ?? 0; pr.vy = msg.vy ?? pr.vy ?? 0;
+            pr.hp = msg.hp ?? pr.hp; pr.maxHp = msg.maxHp || pr.maxHp || 100;
+            pr.kills = msg.kills ?? pr.kills;
+            pr.alive = !!msg.alive; pr.spectator = !!msg.spectator;
+            pr.inLevelUp = !!msg.inLevelUp; pr.hasState = true; pr.lastSeen = now;
+          }
+        } else if (msg.type === "shoot" && run) {
+          const pr = peers.get(fromId);
+          run.netBullets.push({
+            ownerId: fromId, ownerName: (pr && pr.name) || msg.name || "Игрок",
+            isEnemy: run.mode === "ffa", x: msg.x, y: msg.y,
+            vx: msg.vx, vy: msg.vy, r: 6, dmg: msg.dmg || 14,
+            color: msg.color || "#38f9d7", life: 1.35
+          });
+        } else if (msg.type === "hit" && run && run.mode === "ffa" && msg.targetId === myKey) {
+          hitPlayer(msg.dmg || 12, msg.fromName || "Соперник", msg.fromId || fromId);
+        } else if (msg.type === "kill" && run) {
+          if (msg.killerId && msg.killerId === myKey && run.mode === "ffa") {
+            run.kills++; earnStars(4, false, false); showToast(`Ты выбил ${msg.victim}! +4 ★`, 1600);
+          } else {
+            showToast(`${msg.killer} ⚔ ${msg.victim}`, 1500);
+          }
+        } else if (msg.type === "coop_team_xp" && run && run.mode === "coop" && !run.spectating && run.player.hp > 0) {
+          if (msg.kind === "star") { earnStars(1, false, true); addText(run.player.x, run.player.y - 20, "+★", "#ffd166"); }
+          else grantXp(Number(msg.val) || 4);
+        } else if (msg.type === "coop_dmg" && run && run.mode === "coop" && isRoomHost() && msg.eid) {
+          const target = run.enemies.find(e => e.id === msg.eid);
+          if (target) damageEnemy(target, msg.dmg || 14);
+        } else if (msg.type === "coop_world" && run && run.mode === "coop" && !isRoomHost()) {
+          applyCoopWorldSnapshot(msg);
+        } else if (msg.type === "ffa_bots" && run && run.mode === "ffa" && !isRoomHost()) {
+          applyFfaBotsSnapshot(msg);
+        } else if (msg.type === "pause" && run && run.mode === "coop") {
+          if (msg.paused && state === "playing") {
+            state = "pause";
+            const rstBtn = document.getElementById("restartFromPauseBtn");
+            if (rstBtn) rstBtn.style.display = "none";
+            document.getElementById("pauseStats").textContent = `Пауза · поставил ${msg.by || "Игрок"}`;
+            pauseOverlay.classList.remove("hidden");
+          } else if (!msg.paused && state === "pause") {
+            pauseOverlay.classList.add("hidden");
+            state = "playing";
+            lastTs = performance.now();
+          }
+        }
+      }
+      function wireDataChannel(peerId, entry, dc) {
+        entry.dc = dc;
+        dc.onopen = () => { entry.open = true; updateConnBadge(); };
+        dc.onclose = () => { entry.open = false; updateConnBadge(); };
+        dc.onerror = () => { entry.open = false; updateConnBadge(); };
+        dc.onmessage = (ev) => {
+          try { handleP2PMessage(peerId, JSON.parse(ev.data)); } catch (_) {}
+        };
+      }
+      function p2pEnsurePeer(roomRef, myKey, peerId) {
+        if (!window.RTCPeerConnection || !roomRef || !myKey || !peerId || peerId === myKey) return null;
+        let entry = p2pPeers.get(peerId);
+        if (entry) return entry;
+        const pc = new RTCPeerConnection(RTC_CFG);
+        entry = { pc, dc: null, open: false, iceQueue: [] };
+        p2pPeers.set(peerId, entry);
+        const outRef = roomRef.child("rtc").child(peerId).child(myKey);
+        pc.onicecandidate = (ev) => {
+          if (ev.candidate) outRef.child("cand").push(ev.candidate.toJSON()).catch(() => {});
+        };
+        pc.onconnectionstatechange = () => {
+          if (pc.connectionState === "failed" || pc.connectionState === "disconnected" || pc.connectionState === "closed") {
+            entry.open = false;
+            updateConnBadge();
+          }
+        };
+        if (myKey < peerId) {
+          const dc = pc.createDataChannel("iskra", { ordered: false, maxRetransmits: 0 });
+          wireDataChannel(peerId, entry, dc);
+          pc.createOffer().then(offer => pc.setLocalDescription(offer).then(() => {
+            outRef.child("offer").set({ type: offer.type, sdp: offer.sdp, ts: Date.now() }).catch(() => {});
+          })).catch(() => {});
+        } else {
+          pc.ondatachannel = (ev) => wireDataChannel(peerId, entry, ev.channel);
+        }
+        return entry;
+      }
+      function attachRtcSignaling(roomRef, myKey) {
+        if (!window.RTCPeerConnection || !roomRef || !myKey) return;
+        const inRef = roomRef.child("rtc").child(myKey);
+        try { inRef.onDisconnect().remove(); } catch (_) {}
+        const seenCand = new Set();
+        const handleSig = (snap) => {
+          const fromId = snap.key;
+          if (!fromId || fromId === myKey) return;
+          const val = snap.val() || {};
+          const entry = p2pEnsurePeer(roomRef, myKey, fromId);
+          if (!entry) return;
+          const pc = entry.pc;
+          if (val.offer && pc.signalingState === "stable" && !pc.currentRemoteDescription) {
+            pc.setRemoteDescription(new RTCSessionDescription(val.offer)).then(() => {
+              while (entry.iceQueue.length) {
+                const c = entry.iceQueue.shift();
+                pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+              }
+              return pc.createAnswer();
+            }).then(ans => pc.setLocalDescription(ans).then(() => {
+              roomRef.child("rtc").child(fromId).child(myKey).child("answer").set({ type: ans.type, sdp: ans.sdp, ts: Date.now() }).catch(() => {});
+            })).catch(() => {});
+          }
+          if (val.answer && pc.signalingState === "have-local-offer") {
+            pc.setRemoteDescription(new RTCSessionDescription(val.answer)).then(() => {
+              while (entry.iceQueue.length) {
+                const c = entry.iceQueue.shift();
+                pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+              }
+            }).catch(() => {});
+          }
+          if (val.cand && typeof val.cand === "object") {
+            Object.keys(val.cand).forEach(ck => {
+              const cid = `${fromId}_${ck}`;
+              if (seenCand.has(cid)) return;
+              seenCand.add(cid);
+              const c = val.cand[ck];
+              if (!c) return;
+              if (pc.remoteDescription && pc.remoteDescription.type) {
+                pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+              } else {
+                entry.iceQueue.push(c);
+              }
+            });
+          }
+        };
+        inRef.on("child_added", handleSig);
+        inRef.on("child_changed", handleSig);
+        fbRtcUnsub = () => { inRef.off("child_added", handleSig); inRef.off("child_changed", handleSig); };
+      }
       let activeRoomId = "";
       let activeRoomData = null;
       let processedPeerEvents = new Map();
@@ -1649,12 +1960,21 @@
             try {
               const msg = typeof raw === "string" ? JSON.parse(raw) : raw;
               const now = Date.now();
+              const allP2P = p2pAllOpen();
               if (msg.type === "state") {
                 const sx = Math.round(msg.x || 0), sy = Math.round(msg.y || 0);
                 const svx = Math.round(msg.vx || 0), svy = Math.round(msg.vy || 0);
                 const shp = Math.round(msg.hp || 0), sk = Math.round(msg.kills || 0);
                 const sa = !!msg.alive, ssp = !!(run && run.spectating), slu = !!(state === "levelup" && run && run.mode === "coop");
+                p2pSendRaw({
+                  type: "state", id: myKey, name: auth.username || "Гость",
+                  skin: save.skin, prestige: save.prestige,
+                  x: sx, y: sy, vx: svx, vy: svy,
+                  hp: shp, maxHp: Math.round(msg.maxHp || 100),
+                  kills: sk, alive: sa, spectator: ssp, inLevelUp: slu, ts: now
+                });
                 const sig = `${sx}|${sy}|${svx}|${svy}|${shp}|${sk}|${sa}|${ssp}|${slu}`;
+                if (allP2P && now - lastStateSentAt < 2000) return;
                 if (sig === lastStateSig && now - lastStateSentAt < 2500) return;
                 lastStateSig = sig;
                 lastStateSentAt = now;
@@ -1669,40 +1989,57 @@
                   lastSeen: now
                 }).catch(() => {});
               } else if (msg.type === "pause" && run && run.mode === "coop") {
+                p2pSendRaw({ type: "pause", paused: !!msg.paused, by: msg.by || auth.username || "Игрок", ts: now });
                 roomRef.update({
                   paused: !!msg.paused,
                   pausedBy: msg.by || auth.username || "Игрок",
                   updatedAt: now
                 }).catch(() => {});
               } else if (msg.type === "shoot") {
-                myRef.child("shot").set({ x: msg.x, y: msg.y, vx: msg.vx, vy: msg.vy, dmg: msg.dmg, color: msg.color, ts: now }).catch(() => {});
+                p2pSendRaw({ type: "shoot", name: auth.username || "Игрок", x: msg.x, y: msg.y, vx: msg.vx, vy: msg.vy, dmg: msg.dmg, color: msg.color, ts: now });
+                if (!allP2P) myRef.child("shot").set({ x: msg.x, y: msg.y, vx: msg.vx, vy: msg.vy, dmg: msg.dmg, color: msg.color, ts: now }).catch(() => {});
               } else if (msg.type === "hit") {
-                myRef.child("hit").set({ targetId: msg.targetId, dmg: msg.dmg, fromName: msg.fromName || auth.username || "Игрок", fromId: msg.fromId || myKey, ts: now }).catch(() => {});
+                p2pSendRaw({ type: "hit", targetId: msg.targetId, dmg: msg.dmg, fromName: msg.fromName || auth.username || "Игрок", fromId: msg.fromId || myKey, ts: now });
+                if (!allP2P) myRef.child("hit").set({ targetId: msg.targetId, dmg: msg.dmg, fromName: msg.fromName || auth.username || "Игрок", fromId: msg.fromId || myKey, ts: now }).catch(() => {});
               } else if (msg.type === "kill") {
-                myRef.child("kill").set({ killerId: msg.killerId, killer: msg.killer, victim: msg.victim, ts: now }).catch(() => {});
+                p2pSendRaw({ type: "kill", killerId: msg.killerId, killer: msg.killer, victim: msg.victim, ts: now });
+                if (!allP2P) myRef.child("kill").set({ killerId: msg.killerId, killer: msg.killer, victim: msg.victim, ts: now }).catch(() => {});
               } else if (msg.type === "coop_team_xp") {
-                myRef.child("xpPulse").set({ kind: msg.kind || "xp", val: msg.val || 4, ts: now }).catch(() => {});
+                p2pSendRaw({ type: "coop_team_xp", kind: msg.kind || "xp", val: msg.val || 4, ts: now });
+                if (!allP2P) myRef.child("xpPulse").set({ kind: msg.kind || "xp", val: msg.val || 4, ts: now }).catch(() => {});
               } else if (msg.type === "coop_dmg" && run && run.mode === "coop") {
-                myRef.child("dmgPulse").set({ eid: msg.eid || "", dmg: Math.round(msg.dmg || 14), ts: now }).catch(() => {});
+                p2pSendRaw({ type: "coop_dmg", eid: msg.eid || "", dmg: Math.round(msg.dmg || 14), ts: now });
+                if (!allP2P) myRef.child("dmgPulse").set({ eid: msg.eid || "", dmg: Math.round(msg.dmg || 14), ts: now }).catch(() => {});
               } else if (msg.type === "coop_world" && run && run.mode === "coop") {
-                // Delta-sync: only transmit sub-trees that actually changed!
+                p2pSendRaw({ ...msg, ts: now });
+                if (allP2P) return;
+                // RTDB fallback: delta-sync with expanded cap (bosses first, up to 120 enemies)
                 putIfChanged("wave", Math.round(msg.wave || 1));
                 putIfChanged("time", Math.round((Number(msg.time) || 0) * 2) / 2);
-                putIfChanged("enemies", Array.isArray(msg.enemies) ? msg.enemies.slice(0, 40) : []);
-                putIfChanged("gems", Array.isArray(msg.gems) ? msg.gems.slice(0, 35) : []);
-                putIfChanged("pickups", Array.isArray(msg.pickups) ? msg.pickups.slice(0, 10) : []);
-                putIfChanged("eBullets", Array.isArray(msg.eBullets) ? msg.eBullets.slice(0, 40) : []);
-                putIfChanged("hazards", Array.isArray(msg.hazards) ? msg.hazards.slice(0, 15) : []);
-                putIfChanged("ePools", Array.isArray(msg.ePools) ? msg.ePools.slice(0, 12) : []);
-                putIfChanged("beams", Array.isArray(msg.beams) ? msg.beams.slice(0, 10) : []);
-                putIfChanged("props", Array.isArray(msg.props) ? msg.props.slice(0, 10) : []);
+                putIfChanged("enemies", Array.isArray(msg.enemies) ? msg.enemies.slice(0, 120) : []);
+                putIfChanged("gems", Array.isArray(msg.gems) ? msg.gems.slice(0, 45) : []);
+                putIfChanged("pickups", Array.isArray(msg.pickups) ? msg.pickups.slice(0, 12) : []);
+                putIfChanged("eBullets", Array.isArray(msg.eBullets) ? msg.eBullets.slice(0, 80) : []);
+                putIfChanged("hazards", Array.isArray(msg.hazards) ? msg.hazards.slice(0, 20) : []);
+                putIfChanged("ePools", Array.isArray(msg.ePools) ? msg.ePools.slice(0, 15) : []);
+                putIfChanged("beams", Array.isArray(msg.beams) ? msg.beams.slice(0, 12) : []);
+                putIfChanged("props", Array.isArray(msg.props) ? msg.props.slice(0, 12) : []);
                 putIfChanged("comet", msg.comet || null);
                 worldRef.child("ts").set(now).catch(() => {});
               } else if (msg.type === "ffa_bots" && run && run.mode === "ffa") {
-                roomRef.update({
+                const payload = {
+                  type: "ffa_bots",
                   bots: Array.isArray(msg.bots) ? msg.bots.slice(0, 6) : [],
-                  eBullets: Array.isArray(msg.eBullets) ? msg.eBullets.slice(0, 35) : [],
+                  eBullets: Array.isArray(msg.eBullets) ? msg.eBullets.slice(0, 50) : [],
                   arenaRadius: Math.round(run.arenaRadius || 560),
+                  botsTs: now
+                };
+                p2pSendRaw(payload);
+                if (allP2P) return;
+                roomRef.update({
+                  bots: payload.bots,
+                  eBullets: payload.eBullets,
+                  arenaRadius: payload.arenaRadius,
                   botsTs: now
                 }).catch(() => {});
               }
@@ -1717,6 +2054,7 @@
       }
 
       function disconnectWS() {
+        cleanupP2P();
         if (fbRoomUnsub) { try { fbRoomUnsub(); } catch (_) {} fbRoomUnsub = null; }
         if (fbRoomPlayersUnsub) { try { fbRoomPlayersUnsub(); } catch (_) {} fbRoomPlayersUnsub = null; }
         if (fbRtdb && activeRoomId) {
@@ -1858,6 +2196,8 @@
         }
         activeRoomData = snapData;
         ws = createRtdbWsShim(roomRef, myKey);
+        attachRtcSignaling(roomRef, myKey);
+        updateConnBadge();
 
         // Auto-remove my presence instantly if I close the tab or lose internet!
         try { roomRef.child("players").child(myKey).onDisconnect().remove(); } catch (_) {}
@@ -1876,6 +2216,7 @@
             const existing = peers.get(id);
             const fresh = !d.lastSeen || (Date.now() - d.lastSeen < 15000);
             if (!fresh) return;
+            p2pEnsurePeer(roomRef, myKey, id);
             if (d.alive && !d.spectator) aliveSet.add(id);
             if (!existing) {
               peers.set(id, {
@@ -1949,7 +2290,7 @@
             }
           });
           for (const [pid] of [...peers.entries()]) {
-            if (!activeIds.has(pid)) peers.delete(pid);
+            if (!activeIds.has(pid)) { peers.delete(pid); closeP2PPeer(pid); }
           }
           if (inWaitingRoom) renderFirestoreWaitRoom();
           if (run && run.mode === "coop" && !run.spectating) {
@@ -1977,104 +2318,12 @@
               }
             }
           }
-          if (mode === "ffa" && run && !isRoomHost() && r.botsTs && r.botsTs > (run._lastBotsTs || 0)) {
-            run._lastBotsTs = r.botsTs;
-            if (typeof r.arenaRadius === "number") run.arenaRadius = r.arenaRadius;
-            if (Array.isArray(r.eBullets)) {
-              const pSig = `${r.eBullets.length}|${r.eBullets[0] ? r.eBullets[0].vx : 0}|${r.eBullets[r.eBullets.length - 1] ? r.eBullets[r.eBullets.length - 1].x : 0}`;
-              if (pSig !== run._lastPvpEBulletSig) {
-                run._lastPvpEBulletSig = pSig;
-                run.eBullets = r.eBullets.map(eb => ({
-                  x: eb.x, y: eb.y, vx: eb.vx, vy: eb.vy, r: eb.r || 6,
-                  dmg: eb.d || 16, life: eb.l || 1, ownerName: eb.n || "", ownerBotId: eb.oid || ""
-                }));
-              }
-            } else {
-              run.eBullets = [];
-              run._lastPvpEBulletSig = "";
-            }
-            if (Array.isArray(r.bots)) {
-              const prevMap = new Map(run.bots.map(pb => [pb.id, pb]));
-              run.bots = r.bots.map((b, idx) => {
-                const bid = b.id || `bot_${idx}`;
-                const prev = prevMap.get(bid);
-                return {
-                  id: bid, name: b.n || "Бот",
-                  x: prev ? prev.x : b.x, y: prev ? prev.y : b.y,
-                  tx: b.x, ty: b.y,
-                  vx: 0, vy: 0, hp: b.hp, maxHp: b.m || 110, color: b.c || "#58a6ff",
-                  kills: b.k || 0, respawn: b.a ? 0 : (run.isBR ? 999999 : 1), fireCd: 99, r: 13
-                };
-              });
-            }
+          if (mode === "ffa" && run && !isRoomHost() && r.botsTs) {
+            applyFfaBotsSnapshot(r);
           }
           if (mode === "coop" && run) {
-            if (!isRoomHost() && r.world && r.world.ts && r.world.ts > (run._lastWorldTs || 0)) {
-              run._lastWorldTs = r.world.ts;
-              if (typeof r.world.wave === "number") run.wave = r.world.wave;
-              if (typeof r.world.time === "number" && Math.abs(r.world.time - run.time) > 0.8) run.time = r.world.time;
-              if (Array.isArray(r.world.props)) {
-                run.props = r.world.props.map(pr => ({
-                  kind: pr.k || "crystal", x: pr.x, y: pr.y, r: pr.r || 16,
-                  hp: pr.hp || 999, maxHp: pr.m || 999, life: pr.l || 10, spin: pr.sp || 0
-                }));
-              }
-              run.comet = r.world.comet ? {
-                x: r.world.comet.x, y: r.world.comet.y, vx: r.world.comet.vx, vy: r.world.comet.vy,
-                r: r.world.comet.r || 15, hp: r.world.comet.hp, maxHp: r.world.comet.m, life: r.world.comet.l
-              } : null;
-              if (Array.isArray(r.world.enemies)) {
-                const prevE = new Map(run.enemies.filter(pe => pe.id).map(pe => [pe.id, pe]));
-                run.enemies = r.world.enemies.map(e => {
-                  const prev = e.id ? prevE.get(e.id) : null;
-                  return {
-                    id: e.id, type: e.t || "runner",
-                    x: prev ? prev.x : e.x, y: prev ? prev.y : e.y,
-                    tx: e.x, ty: e.y, vx: 0, vy: 0,
-                    r: e.r || 14, hp: e.hp, maxHp: e.m || e.hp, dmg: e.d || 12,
-                    speed: e.s || 80, color: e.c || "#ff5c8a",
-                    isBoss: !!e.b || e.t === "boss",
-                    bossDef: e.bd || null,
-                    enraged: !!e.en, elite: !!e.el,
-                    shield: e.sh || 0, maxShield: e.ms || 0,
-                    name: e.n || "", shootCd: 99, fireCd: 99, flash: 0
-                  };
-                });
-              }
-              if (Array.isArray(r.world.eBullets)) {
-                const bSig = `${r.world.eBullets.length}|${r.world.eBullets[0] ? r.world.eBullets[0].vx : 0}|${r.world.eBullets[r.world.eBullets.length - 1] ? r.world.eBullets[r.world.eBullets.length - 1].x : 0}`;
-                if (bSig !== run._lastEBulletSig) {
-                  run._lastEBulletSig = bSig;
-                  run.eBullets = r.world.eBullets.map(eb => ({
-                    x: eb.x, y: eb.y, vx: eb.vx, vy: eb.vy, r: eb.r || 6,
-                    dmg: eb.d || 10, life: eb.l || 1, ownerName: eb.n || ""
-                  }));
-                }
-              }
-              if (Array.isArray(r.world.hazards)) {
-                run.hazards = r.world.hazards.map(hz => ({
-                  x: hz.x, y: hz.y, r: hz.r || 60, fuse: hz.f || 0.5,
-                  maxFuse: hz.mf || 1, dmg: hz.d || 15, source: hz.s || ""
-                }));
-              }
-              if (Array.isArray(r.world.ePools)) {
-                run.ePools = r.world.ePools.map(ep => ({
-                  x: ep.x, y: ep.y, r: ep.r || 50, life: ep.l || 1,
-                  tick: 0.4, dmg: ep.d || 8, source: ep.s || ""
-                }));
-              }
-              if (Array.isArray(r.world.beams)) {
-                run.beams = r.world.beams.map(bm => ({
-                  x1: bm.x1, y1: bm.y1, x2: bm.x2, y2: bm.y2,
-                  color: bm.c || "#fde047", width: bm.w || 5, life: bm.l || 0.2, maxLife: bm.ml || 0.2
-                }));
-              }
-              if (Array.isArray(r.world.gems)) {
-                run.gems = r.world.gems.map(g => ({ x: g.x, y: g.y, val: g.v || 0, kind: g.k || "xp", big: !!g.b }));
-              }
-              if (Array.isArray(r.world.pickups)) {
-                run.pickups = r.world.pickups.map(pk => ({ x: pk.x, y: pk.y, kind: pk.k || "med", life: pk.l || 10 }));
-              }
+            if (!isRoomHost() && r.world && r.world.ts) {
+              applyCoopWorldSnapshot(r.world);
             }
             if (r.phase === "ended") {
               syncRunRecords(true);
@@ -3767,13 +4016,17 @@
           }
           if (run.mode === "coop" && isRoomHost()) {
             coopSyncTimer += dt;
-            if (coopSyncTimer >= 0.12) {
+            const syncIv = p2pAllOpen() ? 0.05 : 0.12;
+            if (coopSyncTimer >= syncIv) {
               coopSyncTimer = 0;
+              const _bosses = run.enemies.filter(e => e.type === "boss" || e.isBoss);
+              const _others = run.enemies.filter(e => e.type !== "boss" && !e.isBoss)
+                .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
               ws.send(JSON.stringify({
                 type: "coop_world",
                 wave: run.wave,
                 time: Math.floor(run.time * 10) / 10,
-                enemies: [...run.enemies.filter(e => e.type === "boss" || e.isBoss), ...run.enemies.filter(e => e.type !== "boss" && !e.isBoss)].slice(0, 40).map(e => ({
+                enemies: [..._bosses, ..._others].map(e => ({
                   id: e.id || "", t: e.type, x: Math.round(e.x), y: Math.round(e.y),
                   hp: Math.round(e.hp), m: Math.round(e.maxHp || e.hp), r: e.r,
                   d: e.dmg, s: e.speed, c: e.color, b: !!e.isBoss || e.type === "boss",
@@ -3781,7 +4034,7 @@
                   en: !!e.enraged, el: !!e.elite, sh: Math.round(e.shield || 0), ms: Math.round(e.maxShield || 0),
                   n: e.name || (e.bossDef ? e.bossDef.name : "")
                 })),
-                eBullets: run.eBullets.slice(0, 40).map(eb => ({
+                eBullets: run.eBullets.slice(0, p2pAllOpen() ? 160 : 80).map(eb => ({
                   x: Math.round(eb.x), y: Math.round(eb.y), vx: Math.round(eb.vx), vy: Math.round(eb.vy),
                   r: eb.r || 6, d: Math.round(eb.dmg || 10), l: Math.round((eb.life || 1) * 100) / 100, n: eb.ownerName || ""
                 })),
@@ -3818,7 +4071,7 @@
             }
           } else if (run.mode === "ffa" && isRoomHost()) {
             coopSyncTimer += dt;
-            if (coopSyncTimer >= 0.12) {
+            if (coopSyncTimer >= (p2pAllOpen() ? 0.05 : 0.12)) {
               coopSyncTimer = 0;
               ws.send(JSON.stringify({
                 type: "ffa_bots",
