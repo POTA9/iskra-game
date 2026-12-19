@@ -3760,16 +3760,16 @@
         let type = forcedType;
         if (!type) {
           const r = Math.random();
-          if (w >= 6 && r < 0.08) type = "nest";
-          else if (w >= 6 && r < 0.15) type = "goliath";
-          else if (w >= 5 && r < 0.24) type = "bomber";
-          else if (w >= 4 && r < 0.31) type = "sniper";
-          else if (w >= 3 && r < 0.38) type = "leech";
-          else if (w >= 4 && r < 0.32) type = "shielder";
+          if (w >= 6 && r < 0.07) type = "nest";
+          else if (w >= 6 && r < 0.14) type = "goliath";
+          else if (w >= 5 && r < 0.22) type = "bomber";
+          else if (w >= 4 && r < 0.29) type = "sniper";
+          else if (w >= 4 && r < 0.36) type = "shielder";
           else if (w >= 4 && r < 0.43) type = "dasher";
-          else if (w >= 3 && r < 0.54) type = "splitter";
-          else if (w >= 3 && r < 0.64) type = "kamikaze";
-          else if (w >= 2 && r < 0.76) type = "shooter";
+          else if (w >= 3 && r < 0.50) type = "leech";
+          else if (w >= 3 && r < 0.58) type = "splitter";
+          else if (w >= 3 && r < 0.66) type = "kamikaze";
+          else if (w >= 2 && r < 0.77) type = "shooter";
           else if (w >= 2 && r < 0.88) type = "tank";
           else type = "runner";
         }
