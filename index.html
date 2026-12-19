@@ -6,7 +6,6 @@
   <title>ИСКРА</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338f9d7'/%3E%3Cstop offset='55%25' stop-color='%2358a6ff'/%3E%3Cstop offset='100%25' stop-color='%23b388ff'/%3E%3C/linearGradient%3E%3CradialGradient id='r' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%2338f9d7' stop-opacity='0.45'/%3E%3Cstop offset='100%25' stop-color='%23070b14' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23070b14'/%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%2338f9d7' stroke-opacity='0.38' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='26' fill='url(%23r)'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2358a6ff' stroke-opacity='0.32' stroke-width='1.5' stroke-dasharray='6 5'/%3E%3Cpath d='M32 7 L38.5 25.5 L57 32 L38.5 38.5 L32 57 L25.5 38.5 L7 32 L25.5 25.5 Z' fill='url(%23g)'/%3E%3Cpath d='M32 16 L35.2 28.8 L48 32 L35.2 35.2 L32 48 L28.8 35.2 L16 32 L28.8 28.8 Z' fill='%23ffffff' fill-opacity='0.88'/%3E%3Ccircle cx='32' cy='32' r='4.2' fill='%23ffd166'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338f9d7'/%3E%3Cstop offset='55%25' stop-color='%2358a6ff'/%3E%3Cstop offset='100%25' stop-color='%23b388ff'/%3E%3C/linearGradient%3E%3CradialGradient id='r' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%2338f9d7' stop-opacity='0.45'/%3E%3Cstop offset='100%25' stop-color='%23070b14' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23070b14'/%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%2338f9d7' stroke-opacity='0.38' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='26' fill='url(%23r)'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2358a6ff' stroke-opacity='0.32' stroke-width='1.5' stroke-dasharray='6 5'/%3E%3Cpath d='M32 7 L38.5 25.5 L57 32 L38.5 38.5 L32 57 L25.5 38.5 L7 32 L25.5 25.5 Z' fill='url(%23g)'/%3E%3Cpath d='M32 16 L35.2 28.8 L48 32 L35.2 35.2 L32 48 L28.8 35.2 L16 32 L28.8 28.8 Z' fill='%23ffffff' fill-opacity='0.88'/%3E%3Ccircle cx='32' cy='32' r='4.2' fill='%23ffd166'/%3E%3C/svg%3E" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #070b14;
@@ -479,14 +478,13 @@
   <div class="overlay" id="menuOverlay">
     <div class="modal">
       <h1 class="title">ИСКРА</h1>
-      <p class="subtitle">Классический неон-рогалик · 9 врагов · 4 босса · престиж</p>
+      <p class="subtitle">Классический неон-рогалик · 8 биомов · 9 врагов · 4 босса · престиж</p>
 
       <div class="top-account-bar">
         <div class="acc-name">
-          <span id="menuUserLabel">Гость (локально)</span>
+          <span id="menuUserLabel">Локальное сохранение</span>
           <span class="prestige-tag" id="menuPrestigeBadge" style="display:none">ПР. 0</span>
         </div>
-        <button class="secondary-btn" id="openAuthBtn" style="flex:0 0 auto;padding:6px 10px;font-size:11.5px">👤 Аккаунт</button>
       </div>
 
       <div class="stats-strip">
@@ -508,7 +506,6 @@
       <button class="primary-btn" id="startBtn">В БОЙ</button>
       <div class="row-btns">
         <button class="secondary-btn" id="openShopBtn">★ Ангар и Престиж</button>
-        <button class="secondary-btn" id="openLbBtn">🏆 Лидеры</button>
       </div>
 
       <div class="controls-hint">
@@ -590,47 +587,10 @@
   </div>
 
   <!-- Account / Auth Overlay (login & registration ONLY) -->
-  <div class="overlay hidden" id="authOverlay">
-    <div class="modal" style="width:min(440px,100%)">
-      <h1 class="title" style="font-size:24px">АККАУНТ</h1>
-      <div class="tabs">
-        <button class="tab-btn active" id="tabLogin">Вход</button>
-        <button class="tab-btn" id="tabReg">Регистрация</button>
-      </div>
-
-      <div id="authBody"></div>
-      <div class="auth-msg" id="authMsg"></div>
-
-      <details style="margin-top:6px;border-top:1px solid rgba(255,255,255,0.08);padding-top:8px;text-align:left">
-        <summary style="cursor:pointer;font-size:11.5px;font-weight:700;color:var(--muted);list-style:none;display:inline-flex;align-items:center;gap:5px">
-          ⚙️ Подключение Supabase
-        </summary>
-        <div class="form-stack" style="margin-top:8px;margin-bottom:4px">
-          <label for="sbUrlInput">Project URL (Supabase)</label>
-          <input class="field-input" id="sbUrlInput" placeholder="https://xxxx.supabase.co" />
-          <label for="sbKeyInput">Anon / Publishable Key</label>
-          <input class="field-input" id="sbKeyInput" placeholder="sb_publishable_..." />
-        </div>
-      </details>
-
-      <div class="row-btns">
-        <button class="secondary-btn" id="logoutBtn" style="display:none">Выйти</button>
-        <button class="secondary-btn" id="closeAuthBtn">Закрыть</button>
-      </div>
-    </div>
-  </div>
+  
 
   <!-- Standalone Leaderboard Overlay -->
-  <div class="overlay hidden" id="lbOverlay">
-    <div class="modal" style="width:min(520px,100%)">
-      <h1 class="title" style="font-size:24px">🏆 ТАБЛИЦА ЛИДЕРОВ</h1>
-      <div id="lbBody" style="margin:10px 0 14px"></div>
-      <div class="row-btns">
-        <button class="secondary-btn" id="refreshLbBtn">↻ Обновить</button>
-        <button class="secondary-btn" id="closeLbBtn">Закрыть</button>
-      </div>
-    </div>
-  </div>
+  
 
   <script>
     (() => {
@@ -671,7 +631,7 @@
       const pauseOverlay = document.getElementById("pauseOverlay");
       const gameOverOverlay = document.getElementById("gameOverOverlay");
       const shopOverlay = document.getElementById("shopOverlay");
-      const authOverlay = document.getElementById("authOverlay");
+      const authOverlay = (document.getElementById("authOverlay") || document.createElement("div"));
       const upgradeCards = document.getElementById("upgradeCards");
       const rerollBtn = document.getElementById("rerollBtn");
       const diffGrid = document.getElementById("diffGrid");
@@ -680,13 +640,13 @@
       const roomInput = document.getElementById("roomInput") || document.createElement("input");
       const connStatus = document.getElementById("connStatus") || document.createElement("span");
       const soloDiffSection = document.getElementById("soloDiffSection");
-      const sbUrlInput = document.getElementById("sbUrlInput");
-      const sbKeyInput = document.getElementById("sbKeyInput");
+      const sbUrlInput = (document.getElementById("sbUrlInput") || document.createElement("input"));
+      const sbKeyInput = (document.getElementById("sbKeyInput") || document.createElement("input"));
 
       // === ВСТАВЬ СЮДА СВОИ ДАННЫЕ ИЗ SUPABASE (Project Settings → API) ===
-      const SUPABASE_URL = "https://psfwgtnylhvmeezuyvps.supabase.co";
-      const SUPABASE_ANON_KEY = "sb_publishable_g4xydh6dbSsGlAMPY30Hqw__jYGWMun"; 
-      const authMsg = document.getElementById("authMsg");
+      const SUPABASE_URL = "";
+      const SUPABASE_ANON_KEY = ""; 
+      const authMsg = (document.getElementById("authMsg") || document.createElement("div"));
 
       // Config & Catalogs
       const DIFFICULTIES = [
@@ -718,15 +678,20 @@
         { id: "gold", name: "Солярис", desc: "Чистая солнечная энергия", price: 130, core: "#fffdf0", glow: "#ffd166", trail: "#f59e0b" },
         { id: "violet", name: "Пустота", desc: "Неоновый аметист бездны", price: 220, core: "#faf5ff", glow: "#c084fc", trail: "#818cf8" },
         { id: "emerald", name: "Матрица", desc: "Цифровой изумрудный импульс", price: 320, core: "#f0fff4", glow: "#2ee59d", trail: "#00b4d8" },
+        { id: "aurora", name: "Полярный", desc: "Перелив северного сияния", price: 260, core: "#f0f9ff", glow: "#22d3ee", trail: "#e879f9" },
+        { id: "obsidian", name: "Обсидиан", desc: "Тёмный камень и лавовый контур", price: 380, core: "#181014", glow: "#ff6b35", trail: "#ffd166" },
         { id: "eclipse", name: "Затмение", desc: "Чёрный диск с живой короной звезды", price: 480, core: "#000000", glow: "#fff4d6", trail: "#ffaa33" }
       ];
 
       const BIOMES = [
-        { bg: "#070b14", grid: "rgba(88,130,210,0.09)", star: "180,210,255" },
-        { bg: "#100814", grid: "rgba(210,88,140,0.09)", star: "255,195,215" },
-        { bg: "#0a0718", grid: "rgba(155,110,255,0.10)", star: "215,195,255" },
-        { bg: "#120c06", grid: "rgba(255,175,65,0.09)", star: "255,225,175" },
-        { bg: "#05120f", grid: "rgba(56,225,175,0.09)", star: "175,255,230" }
+        { bg: "#070b14", grid: "rgba(88,130,210,0.09)", star: "180,210,255", nebula: "rgba(56,189,248,0.09)" },
+        { bg: "#100814", grid: "rgba(210,88,140,0.09)", star: "255,195,215", nebula: "rgba(255,77,109,0.09)" },
+        { bg: "#0a0718", grid: "rgba(155,110,255,0.10)", star: "215,195,255", nebula: "rgba(167,139,250,0.10)" },
+        { bg: "#120c06", grid: "rgba(255,175,65,0.09)", star: "255,225,175", nebula: "rgba(255,159,28,0.09)" },
+        { bg: "#05120f", grid: "rgba(56,225,175,0.09)", star: "175,255,230", nebula: "rgba(46,229,157,0.09)" },
+        { bg: "#050f1a", grid: "rgba(96,205,255,0.11)", star: "200,240,255", nebula: "rgba(14,165,233,0.11)" },
+        { bg: "#160a14", grid: "rgba(244,114,182,0.10)", star: "255,214,235", nebula: "rgba(232,121,249,0.10)" },
+        { bg: "#0e0c09", grid: "rgba(255,209,102,0.09)", star: "255,238,190", nebula: "rgba(245,158,11,0.09)" }
       ];
 
       const WEAPON_DEFS = {
@@ -806,7 +771,8 @@
           .replace(/\/+$/, "");
       }
 
-      function getSupabase() {
+      function getSupabase() { return null; }
+      function _unused_getSupabase() {
         const url = normalizeSbUrl(auth.sbUrl || SUPABASE_URL || "");
         const key = (auth.sbKey || SUPABASE_ANON_KEY || "").trim();
         if (!url || !key || !window.supabase || typeof window.supabase.createClient !== "function") return null;
@@ -850,7 +816,8 @@
         }
       }
 
-      async function cloudSave() {
+      async function cloudSave() { return; }
+      async function _unused_cloudSave() {
         const client = getSupabase();
         if (!client || !auth.userId) return;
         try {
@@ -867,7 +834,8 @@
         } catch (_) {}
       }
 
-      async function restoreSessionOnLoad() {
+      async function restoreSessionOnLoad() { return; }
+      async function _unused_restoreSessionOnLoad() {
         const client = getSupabase();
         if (!client) return;
         try {
@@ -1631,7 +1599,7 @@
         document.getElementById("bestTimeVal").textContent = formatTime(save.bestTime);
         document.getElementById("bestWaveVal").textContent = String(save.bestWave);
         document.getElementById("bankStarsVal").textContent = `${save.stars} ★`;
-        document.getElementById("menuUserLabel").textContent = auth.username ? `👤 ${auth.username}` : "Гость (локально)";
+        document.getElementById("menuUserLabel").textContent = "💾 Всё сохраняется локально на устройстве";
         const pb = document.getElementById("menuPrestigeBadge");
         if (save.prestige > 0) {
           pb.style.display = "inline-block";
@@ -1697,7 +1665,7 @@
           bots: mode === "ffa" ? spawnArenaBots("ffa").slice(0, pvpBotCount) : [],
           enemies: [], bullets: [], eBullets: [], netBullets: [],
           gems: [], pickups: [], hazards: [], ePools: [],
-          particles: [], texts: [], beams: [], mines: [], pools: [], afterimages: [], shockwaves: []
+          particles: [], texts: [], beams: [], mines: [], pools: [], afterimages: [], shockwaves: [], props: [], comet: null, propTimer: 6, cometTimer: 26
         };
         cam.x = 0; cam.y = 0; cam.shake = 0;
         modeChip.textContent = mode === "ffa" ? "PVP · FFA" : mode === "coop" ? "КООП" : diff.name.toUpperCase();
@@ -1934,8 +1902,8 @@
       }
 
       // === ACCOUNT / AUTH & STANDALONE LEADERBOARD (Supabase) ===
-      const lbOverlay = document.getElementById("lbOverlay");
-      const lbBody = document.getElementById("lbBody");
+      const lbOverlay = (document.getElementById("lbOverlay") || document.createElement("div"));
+      const lbBody = (document.getElementById("lbBody") || document.createElement("div"));
 
       function resetLocalSaveClean() {
         save = normalizeSave(DEFAULT_SAVE);
@@ -1960,9 +1928,9 @@
       }
 
       function renderAuthModal() {
-        document.getElementById("tabLogin").classList.toggle("active", authTab === "login");
-        document.getElementById("tabReg").classList.toggle("active", authTab === "reg");
-        document.getElementById("logoutBtn").style.display = auth.userId ? "block" : "none";
+        (document.getElementById("tabLogin") || document.createElement("button")).classList.toggle("active", authTab === "login");
+        (document.getElementById("tabReg") || document.createElement("button")).classList.toggle("active", authTab === "reg");
+        (document.getElementById("logoutBtn") || document.createElement("button")).style.display = auth.userId ? "block" : "none";
         const body = document.getElementById("authBody");
         const isReg = authTab === "reg";
         body.innerHTML = `
@@ -2983,6 +2951,109 @@
           pauseBtn.style.opacity = "1";
           pauseBtn.style.pointerEvents = "auto";
         }
+        // Interactive World Props: Energy Crystals, Boost Pads, Gravity Wells
+        run.propTimer = (run.propTimer ?? 6) - dt;
+        if (run.propTimer <= 0 && run.props.length < 7) {
+          run.propTimer = 9 + Math.random() * 5;
+          const pa = Math.random() * Math.PI * 2;
+          const pd = 180 + Math.random() * 280;
+          const kindRoll = Math.random();
+          const kind = kindRoll < 0.42 ? "crystal" : kindRoll < 0.72 ? "boost" : "gravity";
+          run.props.push({
+            kind,
+            x: p.x + Math.cos(pa) * pd,
+            y: p.y + Math.sin(pa) * pd,
+            r: kind === "gravity" ? 72 : kind === "boost" ? 32 : 16,
+            hp: kind === "crystal" ? 35 + run.wave * 8 : 999,
+            maxHp: kind === "crystal" ? 35 + run.wave * 8 : 999,
+            life: kind === "crystal" ? 28 : 22,
+            spin: Math.random() * Math.PI * 2
+          });
+        }
+        for (let i = run.props.length - 1; i >= 0; i--) {
+          const pr = run.props[i];
+          pr.life -= dt; pr.spin += dt * 1.4;
+          if (pr.life <= 0) { run.props.splice(i, 1); continue; }
+          if (pr.kind === "boost" && Math.hypot(p.x - pr.x, p.y - pr.y) < pr.r + p.r) {
+            run.overdriveTimer = Math.max(run.overdriveTimer, 4.5);
+            audio.pickup();
+            addText(p.x, p.y - 24, "⚡ УСКОРЕНИЕ!", "#38f9d7", true);
+            burst(pr.x, pr.y, "#38f9d7", 14, 180);
+            run.props.splice(i, 1);
+            continue;
+          }
+          if (pr.kind === "gravity") {
+            for (const e of run.enemies) {
+              const dx = pr.x - e.x, dy = pr.y - e.y, d = Math.hypot(dx, dy) || 1;
+              if (d < pr.r * 1.65 && !e.isBoss) {
+                e.x += (dx / d) * 65 * dt;
+                e.y += (dy / d) * 65 * dt;
+              }
+            }
+          }
+          if (pr.kind === "crystal") {
+            for (let j = run.bullets.length - 1; j >= 0; j--) {
+              const b = run.bullets[j];
+              if (Math.hypot(b.x - pr.x, b.y - pr.y) < pr.r + b.r) {
+                pr.hp -= b.dmg;
+                run.bullets.splice(j, 1);
+                burst(pr.x, pr.y, "#72efdd", 5, 90);
+                if (pr.hp <= 0) {
+                  audio.gem();
+                  burst(pr.x, pr.y, "#ffd166", 18, 190);
+                  addText(pr.x, pr.y - 16, "+КРИСТАЛЛ ★", "#ffd166", true);
+                  earnStars(2, false, true);
+                  for (let k = 0; k < 4; k++) {
+                    const ga = (k / 4) * Math.PI * 2;
+                    run.gems.push({ x: pr.x + Math.cos(ga) * 16, y: pr.y + Math.sin(ga) * 16, val: 12 + run.wave * 2, kind: "xp", big: true });
+                  }
+                  run.props.splice(i, 1);
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        // Golden Comet bonus target (rare fast star-carrier!)
+        run.cometTimer = (run.cometTimer ?? 26) - dt;
+        if (!run.comet && run.cometTimer <= 0) {
+          run.cometTimer = 34 + Math.random() * 18;
+          const side = Math.random() * Math.PI * 2;
+          const sx = p.x + Math.cos(side) * 440, sy = p.y + Math.sin(side) * 440;
+          const angTo = side + Math.PI + (Math.random() - 0.5) * 0.6;
+          run.comet = {
+            x: sx, y: sy, vx: Math.cos(angTo) * 175, vy: Math.sin(angTo) * 175,
+            r: 15, hp: 55 + run.wave * 14, maxHp: 55 + run.wave * 14, life: 9.5
+          };
+          showToast("☄️ ЗВЁЗДНАЯ КОМЕТА! Сбей её за +5 ★!", 2400);
+        }
+        if (run.comet) {
+          const cm = run.comet;
+          cm.x += cm.vx * dt; cm.y += cm.vy * dt; cm.life -= dt;
+          if (Math.random() < 0.65) {
+            run.particles.push({ x: cm.x, y: cm.y, vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40, r: 4, color: "#ffd166", life: 0.35, maxLife: 0.35 });
+          }
+          for (let j = run.bullets.length - 1; j >= 0; j--) {
+            const b = run.bullets[j];
+            if (Math.hypot(b.x - cm.x, b.y - cm.y) < cm.r + b.r) {
+              cm.hp -= b.dmg;
+              run.bullets.splice(j, 1);
+              burst(cm.x, cm.y, "#ffd166", 6, 120);
+              if (cm.hp <= 0) {
+                audio.boom();
+                earnStars(5, true, true);
+                burst(cm.x, cm.y, "#ffd166", 28, 250);
+                run.pickups.push({ x: cm.x, y: cm.y, kind: "med", life: 16 });
+                addText(cm.x, cm.y - 20, "КОМЕТА! +5 ★", "#ffd166", true);
+                run.comet = null;
+                break;
+              }
+            }
+          }
+          if (run.comet && run.comet.life <= 0) run.comet = null;
+        }
+
         updateHUD();
       }
 
@@ -3046,7 +3117,7 @@
       }
 
       function render() {
-        const biome = run ? BIOMES[Math.floor((run.wave - 1) / 4) % BIOMES.length] : BIOMES[0];
+        const biome = run ? BIOMES[Math.floor((run.wave - 1) / 3) % BIOMES.length] : BIOMES[0];
         ctx.fillStyle = biome.bg; ctx.fillRect(0, 0, vw, vh);
         const sx = cam.shake > 0 ? (Math.random() - 0.5) * cam.shake * 2 : 0;
         const sy = cam.shake > 0 ? (Math.random() - 0.5) * cam.shake * 2 : 0;
@@ -3076,6 +3147,65 @@
         if (run.mode === "ffa") {
           ctx.strokeStyle = "rgba(255,77,109,0.55)"; ctx.lineWidth = 4;
           ctx.beginPath(); ctx.arc(0, 0, run.arenaRadius, 0, Math.PI * 2); ctx.stroke();
+        }
+
+        // Ambient biome nebula glow (parallax atmosphere)
+        if (biome && biome.nebula) {
+          ctx.save();
+          const nx1 = Math.sin(run.time * 0.12) * 140 + cam.x * 0.65;
+          const ny1 = Math.cos(run.time * 0.1) * 90 + cam.y * 0.65;
+          const ng = ctx.createRadialGradient(nx1, ny1, 20, nx1, ny1, 460);
+          ng.addColorStop(0, biome.nebula);
+          ng.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = ng;
+          ctx.beginPath(); ctx.arc(nx1, ny1, 460, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        // Interactive World Props
+        for (const pr of run.props) {
+          ctx.save(); ctx.translate(pr.x, pr.y);
+          if (pr.kind === "gravity") {
+            const gGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, pr.r);
+            gGrad.addColorStop(0, "rgba(179,136,255,0.28)");
+            gGrad.addColorStop(0.7, "rgba(120,80,220,0.12)");
+            gGrad.addColorStop(1, "rgba(120,80,220,0)");
+            ctx.fillStyle = gGrad; ctx.beginPath(); ctx.arc(0, 0, pr.r, 0, Math.PI * 2); ctx.fill();
+            ctx.rotate(pr.spin);
+            ctx.strokeStyle = "rgba(179,136,255,0.55)"; ctx.setLineDash([8, 8]); ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(0, 0, pr.r * 0.7, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = "#d8b4fe"; ctx.font = "800 10px Inter, sans-serif"; ctx.textAlign = "center";
+            ctx.fillText("ВОРОНКА", 0, 4);
+          } else if (pr.kind === "boost") {
+            const pulse = 1 + Math.sin(run.time * 5) * 0.08;
+            ctx.strokeStyle = "#38f9d7"; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.arc(0, 0, pr.r * pulse, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = "rgba(56,249,215,0.16)"; ctx.beginPath(); ctx.arc(0, 0, pr.r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#38f9d7"; ctx.font = "900 15px Inter, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText("⚡", 0, 1);
+          } else if (pr.kind === "crystal") {
+            ctx.rotate(pr.spin * 0.5);
+            ctx.fillStyle = "#72efdd"; ctx.shadowColor = "#38f9d7"; ctx.shadowBlur = 14;
+            ctx.beginPath();
+            ctx.moveTo(0, -pr.r); ctx.lineTo(pr.r * 0.72, 0); ctx.lineTo(0, pr.r); ctx.lineTo(-pr.r * 0.72, 0);
+            ctx.closePath(); ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = "#e0fbfc"; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Golden Comet
+        if (run.comet) {
+          const cm = run.comet;
+          ctx.save(); ctx.translate(cm.x, cm.y);
+          ctx.fillStyle = "#ffd166"; ctx.shadowColor = "#ff9f1c"; ctx.shadowBlur = 22;
+          ctx.beginPath(); ctx.arc(0, 0, cm.r, 0, Math.PI * 2); ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "#fff"; ctx.font = "900 11px Inter, sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("★", 0, 4);
+          ctx.restore();
         }
 
         // Beacon (event: stand inside to capture for bonus stars/XP)
@@ -3382,15 +3512,15 @@
       document.getElementById("tabSkins").addEventListener("click", () => { shopTab = "skins"; prestigeConfirm = false; renderShop(); });
       document.getElementById("tabPrestige").addEventListener("click", () => { shopTab = "prestige"; prestigeConfirm = false; renderShop(); });
 
-      document.getElementById("openAuthBtn").addEventListener("click", () => openAuth("login"));
-      document.getElementById("openLbBtn").addEventListener("click", openLeaderboard);
-      document.getElementById("closeAuthBtn").addEventListener("click", () => {
+      (document.getElementById("openAuthBtn") || document.createElement("button")).addEventListener("click", () => openAuth("login"));
+      (document.getElementById("openLbBtn") || document.createElement("button")).addEventListener("click", openLeaderboard);
+      (document.getElementById("closeAuthBtn") || document.createElement("button")).addEventListener("click", () => {
         if (sbUrlInput.value.trim()) auth.sbUrl = normalizeSbUrl(sbUrlInput.value);
         if (sbKeyInput.value.trim()) auth.sbKey = sbKeyInput.value.trim();
         safeWriteJson(AUTH_KEY, auth);
         authOverlay.classList.add("hidden"); menuOverlay.classList.remove("hidden"); state = "menu"; refreshMenuStats();
       });
-      document.getElementById("logoutBtn").addEventListener("click", async () => {
+      (document.getElementById("logoutBtn") || document.createElement("button")).addEventListener("click", async () => {
         const client = getSupabase();
         if (client) { try { await client.auth.signOut(); } catch (_) {} }
         auth.userId = ""; auth.username = "";
@@ -3402,10 +3532,10 @@
         state = "menu";
         showToast("Вы вышли из аккаунта", 1600);
       });
-      document.getElementById("tabLogin").addEventListener("click", () => { authTab = "login"; renderAuthModal(); });
-      document.getElementById("tabReg").addEventListener("click", () => { authTab = "reg"; renderAuthModal(); });
-      document.getElementById("refreshLbBtn").addEventListener("click", openLeaderboard);
-      document.getElementById("closeLbBtn").addEventListener("click", () => { lbOverlay.classList.add("hidden"); menuOverlay.classList.remove("hidden"); state = "menu"; });
+      (document.getElementById("tabLogin") || document.createElement("button")).addEventListener("click", () => { authTab = "login"; renderAuthModal(); });
+      (document.getElementById("tabReg") || document.createElement("button")).addEventListener("click", () => { authTab = "reg"; renderAuthModal(); });
+      (document.getElementById("refreshLbBtn") || document.createElement("button")).addEventListener("click", openLeaderboard);
+      (document.getElementById("closeLbBtn") || document.createElement("button")).addEventListener("click", () => { lbOverlay.classList.add("hidden"); menuOverlay.classList.remove("hidden"); state = "menu"; });
 
       refreshMenuStats();
       // Hard-block pinch & double-tap zoom on mobile browsers
