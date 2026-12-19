@@ -3058,11 +3058,14 @@
           }).catch(() => {});
         }
         disconnectWS();
+        collectedGemKeys.clear();
+        _gemSeq = 0;
         if (run) { syncRunRecords(true); run = null; }
         liveBoard.classList.remove("active");
         eventBanner.classList.remove("active");
         bossBarWrap.classList.remove("active");
         hideAllOverlays();
+        if (selectedMode !== "solo" && roomInput) roomInput.value = randomRoomName();
         refreshMenuStats();
         menuOverlay.classList.remove("hidden");
         state = "menu";
@@ -4029,7 +4032,7 @@
             run.arenaRadius = Math.max(110, 560 - run.time * 4.2);
             if (!run.spectating && p.hp > 0 && Math.hypot(p.x, p.y) > run.arenaRadius) {
               p.hp -= 12 * dt;
-              if (p.hp <= 0) hitPlayer(1, "Буря КБ", "");
+              if (p.hp <= 0) { hitPlayer(1, "Буря КБ", ""); if (!run) return; }
             }
             const aliveOthers = getLivingSpectateTargets();
             if (!run.spectating && p.hp > 0 && run.time > 3 && aliveOthers.length === 0 && (run.bots.length > 0 || peers.size > 0)) {
@@ -4526,6 +4529,7 @@
           if (!drop && run.mode === "ffa" && !run.spectating && p.hp > 0 && nb.isEnemy) {
             if (Math.hypot(p.x - nb.x, p.y - nb.y) < p.r + nb.r + 3) {
               hitPlayer(nb.dmg || 14, nb.ownerName || "Соперник", nb.ownerId || "");
+              if (!run) return;
               drop = true;
             }
           } else if (!drop && run.mode === "coop") {
@@ -4545,6 +4549,7 @@
           const b = run.eBullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
           if (!run.spectating && p.hp > 0 && Math.hypot(p.x - b.x, p.y - b.y) < p.r + b.r) {
             hitPlayer(b.dmg, b.ownerName || "");
+            if (!run) return;
             if (p.hp <= 0 && b.ownerBot) b.ownerBot.kills++;
             run.eBullets.splice(i, 1); continue;
           }
@@ -4617,11 +4622,11 @@
         }
         for (let i = run.hazards.length - 1; i >= 0; i--) {
           const hz = run.hazards[i]; hz.fuse -= dt;
-          if (hz.fuse <= 0) { audio.boom(); burst(hz.x, hz.y, "#ff4d6d", 18, 200); if (Math.hypot(p.x - hz.x, p.y - hz.y) <= hz.r + p.r * 0.4) hitPlayer(hz.dmg, hz.source || "Взрыв"); run.hazards.splice(i, 1); }
+          if (hz.fuse <= 0) { audio.boom(); burst(hz.x, hz.y, "#ff4d6d", 18, 200); if (Math.hypot(p.x - hz.x, p.y - hz.y) <= hz.r + p.r * 0.4) { hitPlayer(hz.dmg, hz.source || "Взрыв"); if (!run) return; } run.hazards.splice(i, 1); }
         }
         for (let i = run.ePools.length - 1; i >= 0; i--) {
           const pl = run.ePools[i]; pl.life -= dt; pl.tick -= dt;
-          if (pl.tick <= 0 && Math.hypot(p.x - pl.x, p.y - pl.y) <= pl.r + p.r * 0.5) { pl.tick = 0.55; hitPlayer(pl.dmg, pl.source || "Ядовитая лужа"); }
+          if (pl.tick <= 0 && Math.hypot(p.x - pl.x, p.y - pl.y) <= pl.r + p.r * 0.5) { pl.tick = 0.55; hitPlayer(pl.dmg, pl.source || "Ядовитая лужа"); if (!run) return; }
           if (pl.life <= 0) run.ePools.splice(i, 1);
         }
         for (let i = run.pools.length - 1; i >= 0; i--) {
@@ -4665,7 +4670,7 @@
           if (e.type === "shooter") { e.fireCd -= dt; if (e.fireCd <= 0 && dist < 490) { e.fireCd = 2.0; run.eBullets.push({ x: e.x, y: e.y, vx: (dx / dist) * 255, vy: (dy / dist) * 255, r: 6, dmg: e.dmg, life: 2.6, ownerName: e.elite ? "Выстрел элитного стрелка" : "Выстрел стрелка" }); } }
           if (e.type === "sniper") { e.fireCd -= dt; if (e.fireCd <= 0 && dist < 640) { e.fireCd = 2.4; run.eBullets.push({ x: e.x, y: e.y, vx: (dx / dist) * 410, vy: (dy / dist) * 410, r: 6, dmg: e.dmg, life: 2.4, ownerName: e.elite ? "Выстрел элитного снайпера" : "Выстрел снайпера" }); } }
           if (e.type === "goliath") { e.fireCd -= dt; if (e.fireCd <= 0 && dist < 420) { e.fireCd = 2.8; for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; run.eBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 195, vy: Math.sin(a) * 195, r: 7, dmg: Math.round(e.dmg * 0.7), life: 2.2, ownerName: "Удар Голиафа" }); } } }
-          if (dist < e.r + p.r) { hitPlayer(e.dmg, e.type === "kamikaze" ? "Взрыв камикадзе" : `Столкновение: ${getEnemyDisplayName(e)}`); if (e.type === "kamikaze") { burst(e.x, e.y, "#ffe066", 18, 200); audio.boom(); e.hp = 0; } }
+          if (dist < e.r + p.r) { hitPlayer(e.dmg, e.type === "kamikaze" ? "Взрыв камикадзе" : `Столкновение: ${getEnemyDisplayName(e)}`); if (!run) return; if (e.type === "kamikaze") { burst(e.x, e.y, "#ffe066", 18, 200); audio.boom(); e.hp = 0; } }
         }
 
         // Gems & Pickups
@@ -5275,24 +5280,29 @@
       }
 
       function loop(ts) {
-        if (!lastTs) lastTs = ts;
-        const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
-        lastTs = ts;
-        if (state === "playing") {
-          update(dt);
-        } else if (state === "levelup" && run && run.mode === "coop") {
-          update(dt);
-        } else if (state === "levelup" && run && run.mode !== "solo") {
-          const nowL = performance.now();
-          for (const pr of peers.values()) {
-            if (pr.hasState && nowL - pr.lastSeen < 12000) {
-              pr.x += (pr.tx - pr.x) * Math.min(1, dt * 16);
-              pr.y += (pr.ty - pr.y) * Math.min(1, dt * 16);
+        try {
+          if (!lastTs) lastTs = ts;
+          const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+          lastTs = ts;
+          if (state === "playing" && run) {
+            update(dt);
+          } else if (state === "levelup" && run && run.mode === "coop") {
+            update(dt);
+          } else if (state === "levelup" && run && run.mode !== "solo") {
+            const nowL = performance.now();
+            for (const pr of peers.values()) {
+              if (pr.hasState && nowL - pr.lastSeen < 12000) {
+                pr.x += (pr.tx - pr.x) * Math.min(1, dt * 16);
+                pr.y += (pr.ty - pr.y) * Math.min(1, dt * 16);
+              }
             }
           }
+          render();
+        } catch (err) {
+          console.error("loop error:", err);
+        } finally {
+          requestAnimationFrame(loop);
         }
-        render();
-        requestAnimationFrame(loop);
       }
 
       // Unload autosave with keepalive REST fallback
