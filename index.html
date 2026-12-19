@@ -699,7 +699,7 @@
         orbit: { id: "orbit", name: "Орбитальные клинки", icon: "🌀", desc: "Кружат вокруг тебя и рубят всё рядом.", evo: "Ур.5: 5 скоростных клинков" },
         chain: { id: "chain", name: "Цепная молния", icon: "⚡", desc: "Пробивает щиты и прыгает между целями.", evo: "Ур.5: Длинный цепной шторм" },
         rail: { id: "rail", name: "Рельсотрон", icon: "🔦", desc: "Пробивает щиты и линию противников.", evo: "Ур.5: Двойной перекрёстный луч" },
-        mine: { id: "mine", name: "Грави-мина", icon: "💣", desc: "Стягивает врагов перед взрывом.", evo: "Ур.5: Чёрная дыра + мегавзрыв" },
+        mine: { id: "mine", name: "Грави-мина", icon: "💣", desc: "Кидает бомбу во врагов, стягивая перед взрывом.", evo: "Ур.5: 3 чёрные дыры + мегавзрыв" },
         trail: { id: "trail", name: "Огненный след", icon: "🔥", desc: "Плазма под ногами и при рывке.", evo: "Ур.5: Широкое огненное кольцо" }
       };
 
@@ -2271,11 +2271,57 @@
         if (run.texts.length > 65) run.texts.shift();
         run.texts.push({ x, y, text, color, life: 0.65, maxLife: 0.65, big });
       }
-      function nearestEnemy(x, y, maxDist = 650) {
+      function damageCrystal(pr, rawDmg) {
+        if (!pr || pr.kind !== "crystal" || pr.hp <= 0) return;
+        const dmg = Math.round(rawDmg * run.player.dmgMult);
+        pr.hp -= dmg;
+        burst(pr.x, pr.y, "#72efdd", 5, 90);
+        if (pr.hp <= 0) {
+          audio.gem();
+          burst(pr.x, pr.y, "#ffd166", 18, 190);
+          addText(pr.x, pr.y - 16, "+КРИСТАЛЛ ★", "#ffd166", true);
+          earnStars(2, false, true);
+          for (let k = 0; k < 4; k++) {
+            const ga = (k / 4) * Math.PI * 2;
+            run.gems.push({ x: pr.x + Math.cos(ga) * 16, y: pr.y + Math.sin(ga) * 16, val: 12 + run.wave * 2, kind: "xp", big: true });
+          }
+          const idx = run.props.indexOf(pr);
+          if (idx !== -1) run.props.splice(idx, 1);
+        }
+      }
+
+      function damageComet(rawDmg) {
+        const cm = run.comet;
+        if (!cm || cm.hp <= 0) return;
+        const dmg = Math.round(rawDmg * run.player.dmgMult);
+        cm.hp -= dmg;
+        burst(cm.x, cm.y, "#ffd166", 6, 120);
+        if (cm.hp <= 0) {
+          audio.boom();
+          earnStars(5, true, true);
+          burst(cm.x, cm.y, "#ffd166", 28, 250);
+          run.pickups.push({ x: cm.x, y: cm.y, kind: "med", life: 16 });
+          addText(cm.x, cm.y - 20, "КОМЕТА! +5 ★", "#ffd166", true);
+          run.comet = null;
+        }
+      }
+
+      function nearestEnemy(x, y, maxDist = 650, includeBonus = false) {
         let best = null, bd = maxDist * maxDist;
         for (const e of run.enemies) {
           const d = (e.x - x) ** 2 + (e.y - y) ** 2;
           if (d < bd) { bd = d; best = e; }
+        }
+        if (includeBonus) {
+          if (run.comet && run.comet.hp > 0) {
+            const d = (run.comet.x - x) ** 2 + (run.comet.y - y) ** 2;
+            if (d <= maxDist * maxDist && d * 0.65 < bd) { bd = d * 0.65; best = run.comet; }
+          }
+          for (const pr of run.props) {
+            if (pr.kind !== "crystal" || pr.hp <= 0) continue;
+            const d = (pr.x - x) ** 2 + (pr.y - y) ** 2;
+            if (d < bd) { bd = d; best = pr; }
+          }
         }
         if (run.mode === "ffa") {
           for (const b of run.bots) {
@@ -2685,7 +2731,7 @@
         if (p.weapons.pulse) {
           const lv = p.weapons.pulse; p.cd.pulse -= dt;
           if (p.cd.pulse <= 0) {
-            const t = nearestEnemy(p.x, p.y, 650);
+            const t = nearestEnemy(p.x, p.y, 650, true);
             if (t) {
               const ba = Math.atan2(t.y - p.y, t.x - p.x);
               const cnt = run.mode === "ffa" ? 1 : lv >= 5 ? 6 : lv >= 3 ? 3 : lv >= 2 ? 2 : 1;
@@ -2708,19 +2754,29 @@
           for (let i = 0; i < count; i++) {
             const a = p.orbitAngle + (i / count) * Math.PI * 2, ox = p.x + Math.cos(a) * rad, oy = p.y + Math.sin(a) * rad;
             for (const e of run.enemies) if (!e.orbitCd && Math.hypot(e.x - ox, e.y - oy) < e.r + 14) { e.orbitCd = 0.28; damageEnemy(e, 16 + lv * 8); }
+            if (run.comet && (!run.comet.orbitCd) && Math.hypot(run.comet.x - ox, run.comet.y - oy) < run.comet.r + 14) { run.comet.orbitCd = 0.28; damageComet(16 + lv * 8); }
+            for (let pi = run.props.length - 1; pi >= 0; pi--) {
+              const pr = run.props[pi];
+              if (pr.kind === "crystal" && !pr.orbitCd && Math.hypot(pr.x - ox, pr.y - oy) < pr.r + 14) { pr.orbitCd = 0.28; damageCrystal(pr, 16 + lv * 8); }
+            }
           }
         }
         if (p.weapons.chain) {
           const lv = p.weapons.chain; p.cd.chain -= dt;
           if (p.cd.chain <= 0) {
-            let cur = nearestEnemy(p.x, p.y, 450);
+            let cur = nearestEnemy(p.x, p.y, 450, true);
             if (cur && cur.hp !== undefined) {
               const hit = new Set(); let px0 = p.x, py0 = p.y;
               for (let j = 0; j < (lv >= 5 ? 9 : 2 + lv) && cur; j++) {
                 hit.add(cur); run.beams.push({ x1: px0, y1: py0, x2: cur.x, y2: cur.y, color: "#72efdd", width: 3, life: 0.16 });
-                px0 = cur.x; py0 = cur.y; damageEnemy(cur, 20 + lv * 9, 0, 0, true);
+                px0 = cur.x; py0 = cur.y;
+                if (cur === run.comet) damageComet(20 + lv * 9);
+                else if (cur.kind === "crystal") damageCrystal(cur, 20 + lv * 9);
+                else damageEnemy(cur, 20 + lv * 9, 0, 0, true);
                 let next = null, nd = 220 * 220;
                 for (const e of run.enemies) { if (hit.has(e) || e.hp <= 0) continue; const d = (e.x - px0) ** 2 + (e.y - py0) ** 2; if (d < nd) { nd = d; next = e; } }
+                if (run.comet && !hit.has(run.comet) && run.comet.hp > 0) { const d = (run.comet.x - px0) ** 2 + (run.comet.y - py0) ** 2; if (d < nd) { nd = d; next = run.comet; } }
+                for (const pr of run.props) { if (pr.kind !== "crystal" || hit.has(pr) || pr.hp <= 0) continue; const d = (pr.x - px0) ** 2 + (pr.y - py0) ** 2; if (d < nd) { nd = d; next = pr; } }
                 cur = next;
               }
               p.cd.chain = Math.max(0.5, 1.45 * Math.pow(0.9, lv - 1)) * effHaste;
@@ -2730,13 +2786,20 @@
         if (p.weapons.rail) {
           const lv = p.weapons.rail; p.cd.rail -= dt;
           if (p.cd.rail <= 0) {
-            const t = nearestEnemy(p.x, p.y, 650);
+            const t = nearestEnemy(p.x, p.y, 650, true);
             if (t) {
               const ba = Math.atan2(t.y - p.y, t.x - p.x);
               for (const a of lv >= 5 ? [ba, ba + Math.PI] : [ba]) {
                 run.beams.push({ x1: p.x, y1: p.y, x2: p.x + Math.cos(a) * 620, y2: p.y + Math.sin(a) * 620, color: "#ff9f1c", width: 7 + lv * 2, life: 0.22 });
                 const dx = Math.cos(a), dy = Math.sin(a);
                 for (const e of run.enemies) { const vx = e.x - p.x, vy = e.y - p.y, proj = vx * dx + vy * dy; if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= e.r + 14 + lv * 2) damageEnemy(e, 46 + lv * 20, 0, 0, true); }
+                if (run.comet) { const vx = run.comet.x - p.x, vy = run.comet.y - p.y, proj = vx * dx + vy * dy; if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= run.comet.r + 14 + lv * 2) damageComet(46 + lv * 20); }
+                for (let pi = run.props.length - 1; pi >= 0; pi--) {
+                  const pr = run.props[pi];
+                  if (pr.kind !== "crystal") continue;
+                  const vx = pr.x - p.x, vy = pr.y - p.y, proj = vx * dx + vy * dy;
+                  if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= pr.r + 14 + lv * 2) damageCrystal(pr, 46 + lv * 20);
+                }
               }
               audio.dash(); p.cd.rail = Math.max(0.85, 2.3 * Math.pow(0.9, lv - 1)) * effHaste;
             }
@@ -2744,7 +2807,39 @@
         }
         if (p.weapons.mine) {
           const lv = p.weapons.mine; p.cd.mine -= dt;
-          if (p.cd.mine <= 0) { run.mines.push({ x: p.x, y: p.y, r: 80 + lv * 18, dmg: 40 + lv * 18, fuse: 1.05, pull: lv >= 3 }); p.cd.mine = Math.max(1.0, 2.6 * Math.pow(0.9, lv - 1)) * effHaste; }
+          if (p.cd.mine <= 0) {
+            const count = lv >= 5 ? 3 : lv >= 3 ? 2 : 1;
+            const maxThrow = 370;
+            const baseTarget = nearestEnemy(p.x, p.y, 520, true);
+            let baseTx, baseTy;
+            if (baseTarget) {
+              const dx = baseTarget.x - p.x, dy = baseTarget.y - p.y, dist = Math.hypot(dx, dy) || 1;
+              const throwDist = Math.min(maxThrow, Math.max(95, dist));
+              baseTx = p.x + (dx / dist) * throwDist;
+              baseTy = p.y + (dy / dist) * throwDist;
+            } else {
+              baseTx = p.x + p.aimX * 210;
+              baseTy = p.y + p.aimY * 210;
+            }
+            for (let i = 0; i < count; i++) {
+              const spreadA = count === 1 ? 0 : (i / count) * Math.PI * 2 + Math.random() * 0.4;
+              const spreadR = count === 1 ? 0 : (lv >= 5 ? 68 : 48);
+              run.mines.push({
+                x: p.x, y: p.y,
+                sx: p.x, sy: p.y,
+                tx: baseTx + Math.cos(spreadA) * spreadR,
+                ty: baseTy + Math.sin(spreadA) * spreadR,
+                t: 0, flight: 0.42 + i * 0.05, z: 0, landed: false,
+                r: (lv >= 5 ? 105 : 78) + lv * 16,
+                dmg: (lv >= 5 ? 62 : 42) + lv * 18,
+                fuse: lv >= 5 ? 0.92 : 0.72,
+                maxFuse: lv >= 5 ? 0.92 : 0.72,
+                pull: true, mega: lv >= 5
+              });
+            }
+            audio.dash();
+            p.cd.mine = Math.max(0.95, 2.35 * Math.pow(0.9, lv - 1)) * effHaste;
+          }
         }
         if (p.weapons.trail) {
           const lv = p.weapons.trail; p.cd.trail -= dt;
@@ -2867,12 +2962,47 @@
           if (b.life <= 0) run.eBullets.splice(i, 1);
         }
 
-        // Mines, Hazards, Pools
+        // Mines (thrown gravity bombs), Hazards, Pools
         for (let i = run.mines.length - 1; i >= 0; i--) {
-          const m = run.mines[i]; m.fuse -= dt;
+          const m = run.mines[i];
+          if (!m.landed) {
+            m.t += dt;
+            const prog = Math.min(1, m.t / m.flight);
+            m.x = m.sx + (m.tx - m.sx) * prog;
+            m.y = m.sy + (m.ty - m.sy) * prog;
+            const arcH = Math.min(95, 42 + Math.hypot(m.tx - m.sx, m.ty - m.sy) * 0.18);
+            m.z = Math.sin(prog * Math.PI) * arcH;
+            if (prog >= 1) {
+              m.landed = true;
+              m.z = 0;
+              burst(m.x, m.y, m.mega ? "#b388ff" : "#ff9f1c", 8, 95);
+            }
+            continue;
+          }
+          m.fuse -= dt;
+          if (m.pull) {
+            const pullStrength = m.mega ? 195 : 115;
+            const pullRange = m.r * (m.mega ? 1.45 : 1.2);
+            for (const e of run.enemies) {
+              if (e.type === "boss" || e.hp <= 0) continue;
+              const dx = m.x - e.x, dy = m.y - e.y, d = Math.hypot(dx, dy) || 1;
+              if (d < pullRange && d > 12) {
+                e.x += (dx / d) * pullStrength * dt;
+                e.y += (dy / d) * pullStrength * dt;
+              }
+            }
+          }
           if (m.fuse <= 0) {
-            audio.boom(); burst(m.x, m.y, "#ff9f1c", 22, 220);
+            audio.boom();
+            cam.shake = Math.max(cam.shake, m.mega ? 8 : 5);
+            run.shockwaves.push({ x: m.x, y: m.y, r: 12, maxR: m.r, life: 0.28, maxLife: 0.28, color: m.mega ? "#b388ff" : "#ff9f1c" });
+            burst(m.x, m.y, m.mega ? "#b388ff" : "#ff9f1c", m.mega ? 30 : 22, m.mega ? 270 : 220);
             for (const e of run.enemies) if (Math.hypot(e.x - m.x, e.y - m.y) <= m.r + e.r) damageEnemy(e, m.dmg);
+            if (run.comet && Math.hypot(run.comet.x - m.x, run.comet.y - m.y) <= m.r + run.comet.r) damageComet(m.dmg);
+            for (let pi = run.props.length - 1; pi >= 0; pi--) {
+              const pr = run.props[pi];
+              if (pr.kind === "crystal" && Math.hypot(pr.x - m.x, pr.y - m.y) <= m.r + pr.r) damageCrystal(pr, m.dmg);
+            }
             run.mines.splice(i, 1);
           }
         }
@@ -2973,6 +3103,7 @@
         for (let i = run.props.length - 1; i >= 0; i--) {
           const pr = run.props[i];
           pr.life -= dt; pr.spin += dt * 1.4;
+          if (pr.orbitCd > 0) pr.orbitCd -= dt;
           if (pr.life <= 0) { run.props.splice(i, 1); continue; }
           if (pr.kind === "boost" && Math.hypot(p.x - pr.x, p.y - pr.y) < pr.r + p.r) {
             run.overdriveTimer = Math.max(run.overdriveTimer, 4.5);
@@ -2995,21 +3126,9 @@
             for (let j = run.bullets.length - 1; j >= 0; j--) {
               const b = run.bullets[j];
               if (Math.hypot(b.x - pr.x, b.y - pr.y) < pr.r + b.r) {
-                pr.hp -= b.dmg;
                 run.bullets.splice(j, 1);
-                burst(pr.x, pr.y, "#72efdd", 5, 90);
-                if (pr.hp <= 0) {
-                  audio.gem();
-                  burst(pr.x, pr.y, "#ffd166", 18, 190);
-                  addText(pr.x, pr.y - 16, "+КРИСТАЛЛ ★", "#ffd166", true);
-                  earnStars(2, false, true);
-                  for (let k = 0; k < 4; k++) {
-                    const ga = (k / 4) * Math.PI * 2;
-                    run.gems.push({ x: pr.x + Math.cos(ga) * 16, y: pr.y + Math.sin(ga) * 16, val: 12 + run.wave * 2, kind: "xp", big: true });
-                  }
-                  run.props.splice(i, 1);
-                  break;
-                }
+                damageCrystal(pr, b.dmg);
+                if (pr.hp <= 0) break;
               }
             }
           }
@@ -3031,24 +3150,16 @@
         if (run.comet) {
           const cm = run.comet;
           cm.x += cm.vx * dt; cm.y += cm.vy * dt; cm.life -= dt;
+          if (cm.orbitCd > 0) cm.orbitCd -= dt;
           if (Math.random() < 0.65) {
             run.particles.push({ x: cm.x, y: cm.y, vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40, r: 4, color: "#ffd166", life: 0.35, maxLife: 0.35 });
           }
           for (let j = run.bullets.length - 1; j >= 0; j--) {
             const b = run.bullets[j];
             if (Math.hypot(b.x - cm.x, b.y - cm.y) < cm.r + b.r) {
-              cm.hp -= b.dmg;
               run.bullets.splice(j, 1);
-              burst(cm.x, cm.y, "#ffd166", 6, 120);
-              if (cm.hp <= 0) {
-                audio.boom();
-                earnStars(5, true, true);
-                burst(cm.x, cm.y, "#ffd166", 28, 250);
-                run.pickups.push({ x: cm.x, y: cm.y, kind: "med", life: 16 });
-                addText(cm.x, cm.y - 20, "КОМЕТА! +5 ★", "#ffd166", true);
-                run.comet = null;
-                break;
-              }
+              damageComet(b.dmg);
+              if (!run.comet) break;
             }
           }
           if (run.comet && run.comet.life <= 0) run.comet = null;
@@ -3237,7 +3348,38 @@
           ctx.fillStyle = "rgba(255,77,109,0.25)"; ctx.beginPath(); ctx.arc(hz.x, hz.y, hz.r * f, 0, Math.PI * 2); ctx.fill();
         }
         for (const pl of run.pools) { ctx.fillStyle = "rgba(255,110,35,0.3)"; ctx.beginPath(); ctx.arc(pl.x, pl.y, pl.r, 0, Math.PI * 2); ctx.fill(); }
-        for (const m of run.mines) { ctx.strokeStyle = "#ff9f1c"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(m.x, m.y, m.r * (1 - m.fuse * 0.25), 0, Math.PI * 2); ctx.stroke(); ctx.fillStyle = "#ffe066"; ctx.beginPath(); ctx.arc(m.x, m.y, 9, 0, Math.PI * 2); ctx.fill(); }
+        for (const m of run.mines) {
+          const col = m.mega ? "#b388ff" : "#ff9f1c";
+          const coreCol = m.mega ? "#e9d8ff" : "#ffe066";
+          if (!m.landed) {
+            ctx.save();
+            ctx.strokeStyle = m.mega ? "rgba(179,136,255,0.4)" : "rgba(255,159,28,0.4)";
+            ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(m.tx, m.ty, m.r * 0.55, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = "rgba(0,0,0,0.45)";
+            ctx.beginPath(); ctx.ellipse(m.x, m.y, 8, 5, 0, 0, Math.PI * 2); ctx.fill();
+            const scale = 1 + m.z / 160;
+            ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 12;
+            ctx.beginPath(); ctx.arc(m.x, m.y - m.z, 8 * scale, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = coreCol; ctx.beginPath(); ctx.arc(m.x, m.y - m.z, 4 * scale, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          } else {
+            const pRatio = Math.max(0, 1 - m.fuse / (m.maxFuse || 0.72));
+            ctx.save();
+            ctx.fillStyle = m.mega ? `rgba(179,136,255,${0.08 + pRatio * 0.16})` : `rgba(255,159,28,${0.07 + pRatio * 0.15})`;
+            ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = col; ctx.lineWidth = m.mega ? 3 : 2;
+            ctx.beginPath(); ctx.arc(m.x, m.y, m.r * (0.3 + pRatio * 0.7), 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = m.mega ? "rgba(179,136,255,0.65)" : "rgba(255,159,28,0.55)";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = (Math.floor(m.fuse * 14) % 2 === 0) ? "#fff" : coreCol;
+            ctx.shadowColor = col; ctx.shadowBlur = m.mega ? 18 : 10;
+            ctx.beginPath(); ctx.arc(m.x, m.y, m.mega ? 11 : 9, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
+        }
 
         for (const pk of run.pickups) {
           const col = pk.kind === "med" ? "#2ee59d" : pk.kind === "magnet" ? "#38f9d7" : "#ffd166";
