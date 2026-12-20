@@ -1360,7 +1360,7 @@
         if (ts) run._lastBotsTs = ts;
         if (typeof r.arenaRadius === "number") run.arenaRadius = r.arenaRadius;
         if (Array.isArray(r.eBullets)) {
-          const pSig = `${r.eBullets.length}|${r.eBullets[0] ? r.eBullets[0].vx : 0}|${r.eBullets[r.eBullets.length - 1] ? r.eBullets[r.eBullets.length - 1].x : 0}`;
+          const pSig = `${r.eBullets.length}|${r.eBullets[0] ? `${r.eBullets[0].vx},${r.eBullets[0].vy}` : 0}|${r.eBullets[r.eBullets.length - 1] ? `${r.eBullets[r.eBullets.length - 1].vx},${r.eBullets[r.eBullets.length - 1].vy}` : 0}`;
           if (pSig !== run._lastPvpEBulletSig) {
             run._lastPvpEBulletSig = pSig;
             run.eBullets = r.eBullets.map(eb => ({
@@ -1407,18 +1407,42 @@
         } else if (Array.isArray(w.enemies)) {
           run.props = [];
         }
-        run.comet = w.comet ? {
-          x: w.comet.x, y: w.comet.y, vx: w.comet.vx, vy: w.comet.vy,
-          r: w.comet.r || 15, hp: w.comet.hp, maxHp: w.comet.m, life: w.comet.l
-        } : null;
+        if (w.comet) {
+          if (run.comet) {
+            run.comet.x += (w.comet.x - run.comet.x) * 0.25;
+            run.comet.y += (w.comet.y - run.comet.y) * 0.25;
+            run.comet.vx = w.comet.vx; run.comet.vy = w.comet.vy;
+            run.comet.hp = w.comet.hp; run.comet.maxHp = w.comet.m; run.comet.life = w.comet.l;
+          } else {
+            run.comet = {
+              x: w.comet.x, y: w.comet.y, vx: w.comet.vx, vy: w.comet.vy,
+              r: w.comet.r || 15, hp: w.comet.hp, maxHp: w.comet.m, life: w.comet.l
+            };
+          }
+        } else {
+          run.comet = null;
+        }
         if (Array.isArray(w.enemies)) {
+          const _nowSnap = performance.now();
+          const _snapDt = Math.max(0.02, Math.min(0.25, ((_nowSnap - (run._lastSnapPerf || _nowSnap - 50)) / 1000)));
+          run._lastSnapPerf = _nowSnap;
           const prevE = new Map(run.enemies.filter(pe => pe.id).map(pe => [pe.id, pe]));
           run.enemies = w.enemies.map(e => {
             const prev = e.id ? prevE.get(e.id) : null;
+            let vx = 0, vy = 0;
+            if (prev && typeof prev.tx === "number") {
+              const rawVx = (e.x - prev.tx) / _snapDt;
+              const rawVy = (e.y - prev.ty) / _snapDt;
+              const spd = Math.hypot(rawVx, rawVy);
+              if (spd < 480) {
+                vx = (prev.vx || 0) * 0.45 + rawVx * 0.55;
+                vy = (prev.vy || 0) * 0.45 + rawVy * 0.55;
+              }
+            }
             return {
               id: e.id, type: e.t || "runner",
               x: prev ? prev.x : e.x, y: prev ? prev.y : e.y,
-              tx: e.x, ty: e.y, vx: 0, vy: 0,
+              tx: e.x, ty: e.y, vx, vy,
               r: e.r || 14, hp: e.hp, maxHp: e.m || e.hp, dmg: e.d || 12,
               speed: e.s || 80, color: e.c || "#ff5c8a",
               isBoss: !!e.b || e.t === "boss",
@@ -1430,7 +1454,7 @@
           });
         }
         if (Array.isArray(w.eBullets)) {
-          const bSig = `${w.eBullets.length}|${w.eBullets[0] ? w.eBullets[0].vx : 0}|${w.eBullets[w.eBullets.length - 1] ? w.eBullets[w.eBullets.length - 1].x : 0}`;
+          const bSig = `${w.eBullets.length}|${w.eBullets[0] ? `${w.eBullets[0].vx},${w.eBullets[0].vy}` : 0}|${w.eBullets[w.eBullets.length - 1] ? `${w.eBullets[w.eBullets.length - 1].vx},${w.eBullets[w.eBullets.length - 1].vy}` : 0}`;
           if (bSig !== run._lastEBulletSig) {
             run._lastEBulletSig = bSig;
             run.eBullets = w.eBullets.map(eb => ({
@@ -4244,7 +4268,7 @@
           }
           if (run.mode === "coop" && isRoomHost()) {
             coopSyncTimer += dt;
-            const syncIv = p2pAllOpen() ? 0.05 : 0.12;
+            const syncIv = p2pAllOpen() ? 0.033 : 0.12;
             if (coopSyncTimer >= syncIv) {
               coopSyncTimer = 0;
               const _bosses = run.enemies.filter(e => e.type === "boss" || e.isBoss);
@@ -4313,7 +4337,7 @@
             }
           } else if (run.mode === "ffa" && isRoomHost()) {
             coopSyncTimer += dt;
-            if (coopSyncTimer >= (p2pAllOpen() ? 0.05 : 0.12)) {
+            if (coopSyncTimer >= (p2pAllOpen() ? 0.033 : 0.12)) {
               coopSyncTimer = 0;
               ws.send(JSON.stringify({
                 type: "ffa_bots",
@@ -4704,24 +4728,29 @@
             if (typeof rb.ty === "number") rb.y += (rb.ty - rb.y) * kBot;
           }
         } else if (run.mode === "coop" && !isRoomHost()) {
-          const kEn = Math.min(1, dt * 12);
+          const kEn = 1 - Math.exp(-12 * dt);
           for (const re of run.enemies) {
-            if (typeof re.tx === "number") re.x += (re.tx - re.x) * kEn;
-            if (typeof re.ty === "number") re.y += (re.ty - re.y) * kEn;
+            if (typeof re.tx === "number") {
+              re.tx += (re.vx || 0) * dt;
+              re.ty += (re.vy || 0) * dt;
+              const d = Math.hypot(re.tx - re.x, re.ty - re.y);
+              if (d > 260) { re.x = re.tx; re.y = re.ty; }
+              else { re.x += (re.tx - re.x) * kEn; re.y += (re.ty - re.y) * kEn; }
+            }
           }
         }
         const nowPeer = performance.now();
         for (const pr of peers.values()) {
           if (pr.hasState && nowPeer - pr.lastSeen < 12000) {
-            // Gentle bounded dead reckoning + smooth interpolation (no overshoot/teleport!)
-            const age = Math.min(0.08, Math.max(0, (nowPeer - pr.lastSeen) / 1000));
+            // Frame-rate-independent exponential smoothing + gentle velocity prediction
+            const age = Math.min(0.06, Math.max(0, (nowPeer - pr.lastSeen) / 1000));
             const predX = pr.tx + (pr.vx || 0) * age;
             const predY = pr.ty + (pr.vy || 0) * age;
             const jump = Math.hypot(predX - pr.x, predY - pr.y);
             if (jump > 420) {
               pr.x = pr.tx; pr.y = pr.ty;
             } else {
-              const alpha = Math.min(1, dt * (jump > 140 ? 12 : 8.5));
+              const alpha = 1 - Math.exp(-(jump > 140 ? 13 : 9.5) * dt);
               pr.x += (predX - pr.x) * alpha;
               pr.y += (predY - pr.y) * alpha;
             }
