@@ -3731,14 +3731,30 @@
         p.dashCharges--;
         p.dashTimer = 0.18;
         p.invuln = Math.max(p.invuln, 0.16);
-        // If standing still, dash away from the nearest enemy
-        if (Math.hypot(p.vx, p.vy) < 25) {
+        // Dash strictly along live movement input (keys/joystick), then current velocity, else away from nearest enemy
+        let dix = 0, diy = 0;
+        if (keys.has("KeyW") || keys.has("ArrowUp")) diy -= 1;
+        if (keys.has("KeyS") || keys.has("ArrowDown")) diy += 1;
+        if (keys.has("KeyA") || keys.has("ArrowLeft")) dix -= 1;
+        if (keys.has("KeyD") || keys.has("ArrowRight")) dix += 1;
+        if (pointerMove.active) {
+          const jdx = pointerMove.cx - pointerMove.ox, jdy = pointerMove.cy - pointerMove.oy;
+          if (Math.hypot(jdx, jdy) > 8) { dix = jdx; diy = jdy; }
+        }
+        const dil = Math.hypot(dix, diy);
+        const vLen = Math.hypot(p.vx, p.vy);
+        if (dil > 0.05) {
+          p.dashDx = dix / dil; p.dashDy = diy / dil;
+          p.aimX = p.dashDx; p.aimY = p.dashDy;
+        } else if (vLen >= 25) {
+          p.dashDx = p.vx / vLen; p.dashDy = p.vy / vLen;
+        } else {
           const ne = nearestEnemy(p.x, p.y, 380);
           if (ne) {
             const dx = p.x - ne.x, dy = p.y - ne.y, l = Math.hypot(dx, dy) || 1;
             p.dashDx = dx / l; p.dashDy = dy / l;
           } else { p.dashDx = p.aimX; p.dashDy = p.aimY; }
-        } else { p.dashDx = p.aimX; p.dashDy = p.aimY; }
+        }
 
         // Shockwave pushback on dash start
         run.shockwaves.push({ x: p.x, y: p.y, r: 16, maxR: 115, life: 0.28, maxLife: 0.28, color: getSkin().glow });
