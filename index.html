@@ -1557,6 +1557,11 @@
             const idx = run.props.findIndex(pp => pp.id === msg.pid);
             if (idx >= 0) run.props.splice(idx, 1);
           }
+        } else if (msg.type === "coop_crystal_dmg" && run && run.mode === "coop" && isRoomHost() && msg.pid) {
+          const pr = run.props.find(x => x.id === msg.pid && x.kind === "crystal");
+          if (pr) damageCrystal(pr, msg.dmg || 14);
+        } else if (msg.type === "coop_comet_dmg" && run && run.mode === "coop" && isRoomHost() && run.comet) {
+          damageComet(msg.dmg || 14);
         } else if (msg.type === "coop_world" && run && run.mode === "coop" && !isRoomHost()) {
           applyCoopWorldSnapshot(msg);
         } else if (msg.type === "ffa_bots" && run && run.mode === "ffa" && !isRoomHost()) {
@@ -2027,24 +2032,31 @@
           });
           if (lobbyCount) lobbyCount.textContent = String(rows.length);
           if (!lobbyList) return;
-          if (!rows.length) {
-            lobbyList.innerHTML = `<div style="font-size:11.5px;color:var(--muted);padding:4px">Комнат пока нет — нажми «В БОЙ», чтобы создать</div>`;
-            return;
-          }
-          lobbyList.innerHTML = rows.map(r => {
-            const aliveCnt = Number(r.livingCount) || 0;
-            const status = r.phase === "playing" ? (selectedMode === "ffa" ? "В бою · зритель" : (aliveCnt >= 4 ? "4/4 · зритель" : `В бою · ${aliveCnt}/4`)) : (selectedMode === "ffa" ? `Ожидание · ${Math.min(6, Math.max(1, aliveCnt || 1))}/6` : "Ожидание");
-            const extra = r.mode === "ffa" ? (r.pvpFormat === "br" ? "КБ" : `${Math.round((Number(r.pvpFormat) || 120) / 60)}м`) : (r.difficulty || "normal");
-            const isSpecOnly = (selectedMode === "ffa" && r.phase === "playing") || (selectedMode === "coop" && aliveCnt >= 4);
-            const btnLabel = isSpecOnly ? "Смотреть" : "Войти";
-            return `<div class="lobby-item" data-joinroom="${escapeHtml(r.room || "room")}" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 9px;border-radius:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);font-size:12px"><span><strong>${escapeHtml(r.room || "room")}</strong> · ${escapeHtml(extra)} <span style="color:var(--muted)">(${escapeHtml(status)})</span></span><span style="color:${isSpecOnly ? "var(--gold)" : "var(--cyan)"};font-weight:800;font-size:11px">${btnLabel} →</span></div>`;
-          }).join("");
-          lobbyList.querySelectorAll("[data-joinroom]").forEach(el => {
-            el.addEventListener("click", () => {
-              if (roomInput) roomInput.value = el.getAttribute("data-joinroom");
+          const _lobbyHtml = !rows.length
+            ? `<div style="font-size:11.5px;color:var(--muted);padding:4px">Комнат пока нет — нажми «В БОЙ», чтобы создать</div>`
+            : rows.map(r => {
+                const aliveCnt = Number(r.livingCount) || 0;
+                const status = r.phase === "playing" ? (selectedMode === "ffa" ? "В бою · зритель" : (aliveCnt >= 4 ? "4/4 · зритель" : `В бою · ${aliveCnt}/4`)) : (selectedMode === "ffa" ? `Ожидание · ${Math.min(6, Math.max(1, aliveCnt || 1))}/6` : "Ожидание");
+                const extra = r.mode === "ffa" ? (r.pvpFormat === "br" ? "КБ" : `${Math.round((Number(r.pvpFormat) || 120) / 60)}м`) : (r.difficulty || "normal");
+                const isSpecOnly = (selectedMode === "ffa" && r.phase === "playing") || (selectedMode === "coop" && aliveCnt >= 4);
+                const btnLabel = isSpecOnly ? "Смотреть" : "Войти";
+                return `<div class="lobby-item" data-joinroom="${escapeHtml(r.room || "room")}" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 9px;border-radius:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);font-size:12px"><span><strong>${escapeHtml(r.room || "room")}</strong> · ${escapeHtml(extra)} <span style="color:var(--muted)">(${escapeHtml(status)})</span></span><span style="color:${isSpecOnly ? "var(--gold)" : "var(--cyan)"};font-weight:800;font-size:11px">${btnLabel} →</span></div>`;
+              }).join("");
+          if (!lobbyList._delegatedJoin) {
+            lobbyList._delegatedJoin = true;
+            lobbyList.addEventListener("click", (ev) => {
+              const target = ev.target && ev.target.closest ? ev.target.closest("[data-joinroom]") : null;
+              if (!target) return;
+              const rn = target.getAttribute("data-joinroom");
+              if (!rn) return;
+              if (roomInput) roomInput.value = rn;
               startGame();
             });
-          });
+          }
+          if (lobbyList._lastHtml !== _lobbyHtml) {
+            lobbyList._lastHtml = _lobbyHtml;
+            lobbyList.innerHTML = _lobbyHtml;
+          }
         }, () => {
           if (connEl) { connEl.textContent = "Нет доступа RTDB Rules"; connEl.style.color = "var(--crimson)"; }
         });
@@ -2123,6 +2135,12 @@
               } else if (msg.type === "coop_prop_use" && run && run.mode === "coop") {
                 p2pSendRaw({ type: "coop_prop_use", pid: msg.pid || "", ts: now });
                 if (!allP2P) myRef.child("propPulse").set({ pid: msg.pid || "", ts: now }).catch(() => {});
+              } else if (msg.type === "coop_crystal_dmg" && run && run.mode === "coop") {
+                p2pSendRaw({ type: "coop_crystal_dmg", pid: msg.pid || "", dmg: Math.round(msg.dmg || 14), ts: now });
+                if (!allP2P) myRef.child("propDmgPulse").set({ pid: msg.pid || "", dmg: Math.round(msg.dmg || 14), ts: now }).catch(() => {});
+              } else if (msg.type === "coop_comet_dmg" && run && run.mode === "coop") {
+                p2pSendRaw({ type: "coop_comet_dmg", dmg: Math.round(msg.dmg || 14), ts: now });
+                if (!allP2P) myRef.child("cometDmgPulse").set({ dmg: Math.round(msg.dmg || 14), ts: now }).catch(() => {});
               } else if (msg.type === "coop_world" && run && run.mode === "coop") {
                 p2pSendRaw({ ...msg, ts: now });
                 if (allP2P) return;
@@ -2163,9 +2181,9 @@
         };
       }
 
-      function markDeadInRoom(roomRef, playerKey) {
+      function markDeadInRoom(roomRef, playerKey, cause = "") {
         if (!roomRef || !playerKey) return;
-        roomRef.child("deadPlayers").child(playerKey).set(true).catch(() => {});
+        roomRef.child("deadPlayers").child(playerKey).set(cause ? { dead: true, cause } : true).catch(() => {});
       }
 
       function disconnectWS() {
@@ -2418,6 +2436,17 @@
                   }
                 }
               });
+              checkEv("propDmgPulse", d.propDmgPulse, (pd) => {
+                if (run.mode === "coop" && isRoomHost() && pd.pid) {
+                  const pr = run.props.find(x => x.id === pd.pid && x.kind === "crystal");
+                  if (pr) damageCrystal(pr, pd.dmg || 14);
+                }
+              });
+              checkEv("cometDmgPulse", d.cometDmgPulse, (cd) => {
+                if (run.mode === "coop" && isRoomHost() && run.comet) {
+                  damageComet(cd.dmg || 14);
+                }
+              });
             }
           });
           for (const [pid] of [...peers.entries()]) {
@@ -2482,7 +2511,9 @@
         // Join logic per mode
         if (mode === "coop") {
           const deadMap = snapData.deadPlayers || {};
-          const wasDead = !!deadMap[myKey];
+          const deadEntry = deadMap[myKey];
+          const wasDead = !!deadEntry;
+          const savedCause = deadEntry && typeof deadEntry === "object" ? (deadEntry.cause || "") : "";
           const pSnapNow = await roomRef.child("players").once("value");
           const allNow = pSnapNow.val() || {};
           let livingNow = 0;
@@ -2500,7 +2531,8 @@
           run.spectating = joinAsSpec;
           if (joinAsSpec) {
             run.player.hp = 0;
-            showToast(wasDead ? "Ты уже выбыл в этой комнате — режим зрителя" : "В комнате уже 4 живых — режим зрителя", 2800);
+            if (savedCause) run.deathCause = savedCause;
+            showToast(wasDead ? (savedCause ? `Ты уже выбыл · Умер от: ${savedCause}` : "Ты уже выбыл в этой комнате — режим зрителя") : "В комнате уже 4 живых — режим зрителя", 3000);
             updateSpectatorUI();
           } else {
             showToast(`Кооп · ${safeRoom} (${run.diff.name})`, 1800);
@@ -3716,6 +3748,11 @@
       function damageCrystal(pr, rawDmg) {
         if (!pr || pr.kind !== "crystal" || pr.hp <= 0) return;
         const dmg = Math.round(rawDmg * run.player.dmgMult);
+        if (run.mode === "coop" && !isRoomHost()) {
+          burst(pr.x, pr.y, "#72efdd", 5, 90);
+          if (pr.id && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_crystal_dmg", pid: pr.id, dmg }));
+          return;
+        }
         pr.hp -= dmg;
         burst(pr.x, pr.y, "#72efdd", 5, 90);
         if (pr.hp <= 0) {
@@ -3725,7 +3762,7 @@
           earnStars(2, false, true);
           for (let k = 0; k < 4; k++) {
             const ga = (k / 4) * Math.PI * 2;
-            run.gems.push({ x: pr.x + Math.cos(ga) * 16, y: pr.y + Math.sin(ga) * 16, val: 12 + run.wave * 2, kind: "xp", big: true });
+            run.gems.push({ id: `g_${++_gemSeq}`, x: pr.x + Math.cos(ga) * 16, y: pr.y + Math.sin(ga) * 16, val: 12 + run.wave * 2, kind: "xp", big: true });
           }
           const idx = run.props.indexOf(pr);
           if (idx !== -1) run.props.splice(idx, 1);
@@ -3736,6 +3773,11 @@
         const cm = run.comet;
         if (!cm || cm.hp <= 0) return;
         const dmg = Math.round(rawDmg * run.player.dmgMult);
+        if (run.mode === "coop" && !isRoomHost()) {
+          burst(cm.x, cm.y, "#ffd166", 6, 120);
+          if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_comet_dmg", dmg }));
+          return;
+        }
         cm.hp -= dmg;
         burst(cm.x, cm.y, "#ffd166", 6, 120);
         if (cm.hp <= 0) {
@@ -4057,7 +4099,7 @@
         run.lastHit = { source: attackerName || "Неизвестный удар", dmg };
         p.hp -= dmg; p.invuln = 0.28; p.woundTimer = 3.8;
         cam.shake = Math.max(cam.shake, 9); audio.hurt();
-        addText(p.x, p.y - 22, `-${dmg}`, "#ff4d6d", true);
+        addText(p.x, p.y - 22, attackerName ? `-${dmg} · ${attackerName}` : `-${dmg}`, "#ff4d6d", true);
         if (p.hp <= 0) {
           if (run.mode === "ffa") {
             if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "kill", killerId: attackerId || "", killer: attackerName || "Враг", victim: auth.username || "Игрок" }));
@@ -4086,9 +4128,9 @@
           }
           p.hp = 0; updateHUD();
           if (run.mode === "coop") {
-            if (fbRtdb && activeRoomId) markDeadInRoom(fbRtdb.ref("rooms").child(activeRoomId), getMyPlayerKey());
-            const allies = getLivingSpectateTargets();
             run.deathCause = attackerName || (run.lastHit && run.lastHit.source) || "Неизвестно";
+            if (fbRtdb && activeRoomId) markDeadInRoom(fbRtdb.ref("rooms").child(activeRoomId), getMyPlayerKey(), run.deathCause);
+            const allies = getLivingSpectateTargets();
             if (allies.length > 0) {
               run.spectating = true;
               run.pendingLevels = 0;
@@ -4097,7 +4139,7 @@
               if (ws && ws.readyState === 1) {
                 ws.send(JSON.stringify({ type: "state", x: Math.round(p.x), y: Math.round(p.y), hp: 0, maxHp: p.maxHp, kills: run.kills, alive: false }));
               }
-              showToast(`Умер от: ${run.deathCause} · смотришь за ${allies[0].name}`, 2800);
+              showToast(`Ты выбыл · Умер от: ${run.deathCause} · смотришь за ${allies[0].name}`, 3000);
               updateSpectatorUI();
               return;
             }
