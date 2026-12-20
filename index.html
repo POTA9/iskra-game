@@ -1276,6 +1276,7 @@
       let _gemSeq = 0;
       const collectedGemKeys = new Map();
       const collectedPropKeys = new Map();
+      const collectedPickupKeys = new Map();
       function markGemCollected(gid) {
         if (!gid) return;
         const now = Date.now();
@@ -1290,6 +1291,14 @@
         collectedPropKeys.set(pid, now);
         if (collectedPropKeys.size > 80) {
           for (const [k, t] of collectedPropKeys) { if (now - t > 10000) collectedPropKeys.delete(k); }
+        }
+      }
+      function markPickupUsed(pkid) {
+        if (!pkid) return;
+        const now = Date.now();
+        collectedPickupKeys.set(pkid, now);
+        if (collectedPickupKeys.size > 80) {
+          for (const [k, t] of collectedPickupKeys) { if (now - t > 10000) collectedPickupKeys.delete(k); }
         }
       }
       function pickLivingCoopAnchor() {
@@ -1477,7 +1486,14 @@
           });
         }
         if (Array.isArray(w.pickups)) {
-          run.pickups = w.pickups.map(pk => ({ x: pk.x, y: pk.y, kind: pk.k || "med", life: pk.l || 10 }));
+          const nowPk = Date.now();
+          run.pickups = w.pickups.filter(pk => {
+            if (!pk.id) return true;
+            const seen = collectedPickupKeys.get(pk.id);
+            return !seen || nowPk - seen > 10000;
+          }).map(pk => ({ id: pk.id || "", x: pk.x, y: pk.y, kind: pk.k || "med", life: pk.l || 10 }));
+        } else if (Array.isArray(w.enemies)) {
+          run.pickups = [];
         }
         run.beacon = w.beacon ? {
           x: w.beacon.x, y: w.beacon.y, r: w.beacon.r || 68,
@@ -1562,6 +1578,12 @@
           if (pr) damageCrystal(pr, msg.dmg || 14);
         } else if (msg.type === "coop_comet_dmg" && run && run.mode === "coop" && isRoomHost() && run.comet) {
           damageComet(msg.dmg || 14);
+        } else if (msg.type === "coop_pickup_use" && run && run.mode === "coop" && msg.pkid) {
+          markPickupUsed(msg.pkid);
+          if (isRoomHost()) {
+            const idx = run.pickups.findIndex(x => x.id === msg.pkid);
+            if (idx >= 0) run.pickups.splice(idx, 1);
+          }
         } else if (msg.type === "coop_world" && run && run.mode === "coop" && !isRoomHost()) {
           applyCoopWorldSnapshot(msg);
         } else if (msg.type === "ffa_bots" && run && run.mode === "ffa" && !isRoomHost()) {
@@ -2141,6 +2163,9 @@
               } else if (msg.type === "coop_comet_dmg" && run && run.mode === "coop") {
                 p2pSendRaw({ type: "coop_comet_dmg", dmg: Math.round(msg.dmg || 14), ts: now });
                 if (!allP2P) myRef.child("cometDmgPulse").set({ dmg: Math.round(msg.dmg || 14), ts: now }).catch(() => {});
+              } else if (msg.type === "coop_pickup_use" && run && run.mode === "coop") {
+                p2pSendRaw({ type: "coop_pickup_use", pkid: msg.pkid || "", ts: now });
+                if (!allP2P) myRef.child("pickupPulse").set({ pkid: msg.pkid || "", ts: now }).catch(() => {});
               } else if (msg.type === "coop_world" && run && run.mode === "coop") {
                 p2pSendRaw({ ...msg, ts: now });
                 if (allP2P) return;
@@ -2229,7 +2254,7 @@
         inWaitingRoom = false;
         roomPhase = "playing";
         hideAllOverlays();
-        collectedGemKeys.clear(); collectedPropKeys.clear(); _gemSeq = 0; coopSyncTimer = 0; lastTs = 0;
+        collectedGemKeys.clear(); collectedPropKeys.clear(); collectedPickupKeys.clear(); _gemSeq = 0; coopSyncTimer = 0; lastTs = 0;
         newRun();
         // Spawn all real players evenly on a tight circle near center so everyone sees each other immediately!
         const list = Array.isArray(rosterIds) && rosterIds.length ? rosterIds : getRoomParticipants().map(p => p.id);
@@ -2447,6 +2472,15 @@
                   damageComet(cd.dmg || 14);
                 }
               });
+              checkEv("pickupPulse", d.pickupPulse, (pk) => {
+                if (run.mode === "coop" && pk.pkid) {
+                  markPickupUsed(pk.pkid);
+                  if (isRoomHost()) {
+                    const idx = run.pickups.findIndex(x => x.id === pk.pkid);
+                    if (idx >= 0) run.pickups.splice(idx, 1);
+                  }
+                }
+              });
             }
           });
           for (const [pid] of [...peers.entries()]) {
@@ -2525,7 +2559,7 @@
           if (snapData.difficulty && DIFFICULTIES.some(d => d.id === snapData.difficulty)) {
             save.difficulty = snapData.difficulty;
           }
-          collectedGemKeys.clear(); collectedPropKeys.clear(); _gemSeq = 0; coopSyncTimer = 0; lastTs = 0;
+          collectedGemKeys.clear(); collectedPropKeys.clear(); collectedPickupKeys.clear(); _gemSeq = 0; coopSyncTimer = 0; lastTs = 0;
           hideAllOverlays();
           newRun();
           run.spectating = joinAsSpec;
@@ -3183,7 +3217,7 @@
           fbRtdb.ref("rooms").child(activeRoomId).remove().catch(() => {});
         }
         disconnectWS();
-        collectedGemKeys.clear(); collectedPropKeys.clear();
+        collectedGemKeys.clear(); collectedPropKeys.clear(); collectedPickupKeys.clear();
         _gemSeq = 0;
         if (run) { syncRunRecords(true); run = null; }
         liveBoard.classList.remove("active");
@@ -4249,9 +4283,10 @@
                   if (!g.id) g.id = `g_${++_gemSeq}`;
                   return { id: g.id, x: Math.round(g.x), y: Math.round(g.y), v: g.val || 0, k: g.kind || "xp", b: g.big ? 1 : 0 };
                 }),
-                pickups: run.pickups.slice(0, 10).map(pk => ({
-                  x: Math.round(pk.x), y: Math.round(pk.y), k: pk.kind || "med", l: Math.round(pk.life || 10)
-                })),
+                pickups: run.pickups.slice(0, 16).map(pk => {
+                  if (!pk.id) pk.id = `pk_${++_gemSeq}`;
+                  return { id: pk.id, x: Math.round(pk.x), y: Math.round(pk.y), k: pk.kind || "med", l: Math.round(pk.life || 10) };
+                }),
                 props: run.props.slice(0, 12).map(pr => {
                   if (!pr.id) pr.id = `pr_${++_gemSeq}`;
                   return {
@@ -4825,24 +4860,32 @@
               continue; // All players invisible/choosing upgrades
             }
           }
-          const dx = tgtX - e.x, dy = tgtY - e.y, dist = Math.hypot(dx, dy) || 1;
-          if (e.type === "boss") updateBoss(e, dx, dy, dist, dt);
-          else if (e.type === "dasher") {
-            if (e.dashState === "chase") { e.x += (dx / dist) * e.speed * dt; e.y += (dy / dist) * e.speed * dt; e.dashCd -= dt; if (e.dashCd <= 0 && dist < 350) { e.dashState = "windup"; e.lungeTimer = 0.45; e.lx = dx / dist; e.ly = dy / dist; } }
-            else if (e.dashState === "windup") { e.lungeTimer -= dt; if (e.lungeTimer <= 0) { e.dashState = "lunge"; e.lungeTimer = 0.36; } }
-            else { e.x += e.lx * e.speed * 3.7 * dt; e.y += e.ly * e.speed * 3.7 * dt; e.lungeTimer -= dt; if (e.lungeTimer <= 0) { e.dashState = "chase"; e.dashCd = 2.5; } }
-          } else if (e.type === "bomber") {
-            if (dist < 260) { e.x += (-dy / dist) * e.speed * 0.5 * dt; e.y += (dx / dist) * e.speed * 0.5 * dt; }
-            else { e.x += (dx / dist) * e.speed * dt; e.y += (dy / dist) * e.speed * dt; }
-            e.fireCd -= dt; if (e.fireCd <= 0 && dist < 520) { e.fireCd = 2.8; run.hazards.push({ x: p.x + p.vx * 0.35, y: p.y + p.vy * 0.35, r: 58, fuse: 1.3, maxFuse: 1.3, dmg: e.dmg, source: "Бомба бомбардира" }); }
-          } else if (e.type === "nest") {
-            e.x += (dx / dist) * e.speed * dt; e.y += (dy / dist) * e.speed * dt;
-            e.spawnCd -= dt; if (e.spawnCd <= 0) { e.spawnCd = 3.8; spawnEnemy("runner", { x: e.x + 15, y: e.y }); }
-          } else { e.x += (dx / dist) * e.speed * dt; e.y += (dy / dist) * e.speed * dt; }
-          if (e.type === "shooter") { e.fireCd -= dt; if (e.fireCd <= 0 && dist < 490) { e.fireCd = 2.0; run.eBullets.push({ x: e.x, y: e.y, vx: (dx / dist) * 255, vy: (dy / dist) * 255, r: 6, dmg: e.dmg, life: 2.6, ownerName: e.elite ? "Выстрел элитного стрелка" : "Выстрел стрелка" }); } }
-          if (e.type === "sniper") { e.fireCd -= dt; if (e.fireCd <= 0 && dist < 640) { e.fireCd = 2.4; run.eBullets.push({ x: e.x, y: e.y, vx: (dx / dist) * 410, vy: (dy / dist) * 410, r: 6, dmg: e.dmg, life: 2.4, ownerName: e.elite ? "Выстрел элитного снайпера" : "Выстрел снайпера" }); } }
-          if (e.type === "goliath") { e.fireCd -= dt; if (e.fireCd <= 0 && dist < 420) { e.fireCd = 2.8; for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; run.eBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 195, vy: Math.sin(a) * 195, r: 7, dmg: Math.round(e.dmg * 0.7), life: 2.2, ownerName: "Удар Голиафа" }); } } }
-          if (e.hp > 0 && dist < e.r + p.r && !(run.mode === "coop" && !isRoomHost() && typeof e.tx === "number" && Math.hypot(e.x - e.tx, e.y - e.ty) > 65)) { hitPlayer(e.dmg, e.type === "kamikaze" ? "Взрыв камикадзе" : `Столкновение: ${getEnemyDisplayName(e)}`); if (!run) return; if (e.type === "kamikaze") { burst(e.x, e.y, "#ffe066", 18, 200); audio.boom(); e.hp = 0; } }
+          if (!Number.isFinite(e.x) || !Number.isFinite(e.y)) continue;
+          const rawDist = Math.hypot(tgtX - e.x, tgtY - e.y);
+          if (!Number.isFinite(rawDist)) continue;
+          const dx = tgtX - e.x, dy = tgtY - e.y, dist = rawDist || 1;
+          const _runLocalAI = !(run.mode === "coop" && !isRoomHost());
+          if (_runLocalAI) {
+            if (e.type === "boss") updateBoss(e, dx, dy, dist, dt);
+            else if (e.type === "dasher") {
+              if (!e.dashState) e.dashState = "chase";
+              if (typeof e.dashCd !== "number") e.dashCd = 1.8;
+              if (e.dashState === "chase") { e.x += (dx / dist) * e.speed * dt; e.y += (dy / dist) * e.speed * dt; e.dashCd -= dt; if (e.dashCd <= 0 && dist < 350) { e.dashState = "windup"; e.lungeTimer = 0.45; e.lx = dx / dist; e.ly = dy / dist; } }
+              else if (e.dashState === "windup") { e.lungeTimer -= dt; if (e.lungeTimer <= 0) { e.dashState = "lunge"; e.lungeTimer = 0.36; } }
+              else { const _lx = Number.isFinite(e.lx) ? e.lx : (dx / dist); const _ly = Number.isFinite(e.ly) ? e.ly : (dy / dist); e.x += _lx * e.speed * 3.7 * dt; e.y += _ly * e.speed * 3.7 * dt; e.lungeTimer -= dt; if (e.lungeTimer <= 0) { e.dashState = "chase"; e.dashCd = 2.5; } }
+            } else if (e.type === "bomber") {
+              if (dist < 260) { e.x += (-dy / dist) * e.speed * 0.5 * dt; e.y += (dx / dist) * e.speed * 0.5 * dt; }
+              else { e.x += (dx / dist) * e.speed * dt; e.y += (dy / dist) * e.speed * dt; }
+              e.fireCd -= dt; if (e.fireCd <= 0 && dist < 520) { e.fireCd = 2.8; run.hazards.push({ x: p.x + p.vx * 0.35, y: p.y + p.vy * 0.35, r: 58, fuse: 1.3, maxFuse: 1.3, dmg: e.dmg, source: "Бомба бомбардира" }); }
+            } else if (e.type === "nest") {
+              e.x += (dx / dist) * e.speed * dt; e.y += (dy / dist) * e.speed * dt;
+              e.spawnCd -= dt; if (e.spawnCd <= 0) { e.spawnCd = 3.8; spawnEnemy("runner", { x: e.x + 15, y: e.y }); }
+            } else { e.x += (dx / dist) * e.speed * dt; e.y += (dy / dist) * e.speed * dt; }
+            if (e.type === "shooter") { e.fireCd -= dt; if (e.fireCd <= 0 && dist < 490) { e.fireCd = 2.0; run.eBullets.push({ x: e.x, y: e.y, vx: (dx / dist) * 255, vy: (dy / dist) * 255, r: 6, dmg: e.dmg, life: 2.6, ownerName: e.elite ? "Выстрел элитного стрелка" : "Выстрел стрелка" }); } }
+            if (e.type === "sniper") { e.fireCd -= dt; if (e.fireCd <= 0 && dist < 640) { e.fireCd = 2.4; run.eBullets.push({ x: e.x, y: e.y, vx: (dx / dist) * 410, vy: (dy / dist) * 410, r: 6, dmg: e.dmg, life: 2.4, ownerName: e.elite ? "Выстрел элитного снайпера" : "Выстрел снайпера" }); } }
+            if (e.type === "goliath") { e.fireCd -= dt; if (e.fireCd <= 0 && dist < 420) { e.fireCd = 2.8; for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; run.eBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 195, vy: Math.sin(a) * 195, r: 7, dmg: Math.round(e.dmg * 0.7), life: 2.2, ownerName: "Удар Голиафа" }); } } }
+          }
+          if (e.hp > 0 && rawDist < e.r + p.r && !(!_runLocalAI && typeof e.tx === "number" && Math.hypot(e.x - e.tx, e.y - e.ty) > 65)) { hitPlayer(e.dmg, e.type === "kamikaze" ? "Взрыв камикадзе" : `Столкновение: ${getEnemyDisplayName(e)}`); if (!run) return; if (e.type === "kamikaze" && _runLocalAI) { burst(e.x, e.y, "#ffe066", 18, 200); audio.boom(); e.hp = 0; } }
         }
 
         // Gems & Pickups
@@ -4865,11 +4908,16 @@
         }
         for (let i = run.pickups.length - 1; i >= 0; i--) {
           const pk = run.pickups[i]; pk.life -= dt; if (pk.life <= 0) { run.pickups.splice(i, 1); continue; }
-          if (Math.hypot(p.x - pk.x, p.y - pk.y) < p.r + 18) {
+          if (!run.spectating && p.hp > 0 && Math.hypot(p.x - pk.x, p.y - pk.y) < p.r + 18) {
+            if (run.mode === "coop") {
+              if (!pk.id && isRoomHost()) pk.id = `pk_${++_gemSeq}`;
+              if (pk.id) markPickupUsed(pk.id);
+              if (pk.id && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_pickup_use", pkid: pk.id }));
+            }
             audio.pickup();
             if (pk.kind === "med") { const h = Math.round(p.maxHp * 0.24 * run.diff.regenMult); p.hp = Math.min(p.maxHp, p.hp + h); p.woundTimer = 0; addText(p.x, p.y - 24, `+${h} HP`, "#2ee59d", true); }
-            else if (pk.kind === "magnet") run.overdriveTimer = Math.max(run.overdriveTimer, 4);
-            else run.overdriveTimer = Math.max(run.overdriveTimer, 7);
+            else if (pk.kind === "magnet") { run.overdriveTimer = Math.max(run.overdriveTimer, 4); addText(p.x, p.y - 24, "⚡ ЭНЕРГИЯ!", "#38f9d7", true); }
+            else { run.overdriveTimer = Math.max(run.overdriveTimer, 7); addText(p.x, p.y - 24, "⚡ ПЕРЕГРУЗКА!", "#ffd166", true); }
             run.pickups.splice(i, 1);
           }
         }
