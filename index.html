@@ -3279,7 +3279,7 @@
           time: 0, matchDuration: mode === "ffa" ? (isBR ? 0 : (Number(pvpFormat) || 120)) : 0,
           wave: 1, kills: 0, deaths: 0, starsEarned: 0, starBankFloat: 0,
           lastHit: null,
-          bossCount: 0, nextBossAt: diff.bossEvery, nextEventAt: 28,
+          bossCount: 0, mirrorSpawned: false, nextBossAt: diff.bossEvery, nextEventAt: 28,
           activeEvent: null, spawnTimer: 0.35, hitstop: 0, rerolls: 2,
           combo: 0, comboTimer: 0, overdriveTimer: 0, pendingLevels: 0,
           beacon: null, saveTimer: 0, arenaRadius: 560, spectating: false, specTargetId: "",
@@ -3879,7 +3879,17 @@
           eventBanner.textContent = `${run.activeEvent.label} · ${Math.ceil(run.activeEvent.timer)}с`;
         } else eventBanner.classList.remove("active");
 
-        const boss = run.enemies.find(e => e.type === "boss");
+        const _bosses = run.enemies.filter(e => (e.type === "boss" || e.isBoss) && e.hp > 0);
+        let boss = null;
+        if (_bosses.length === 1) {
+          boss = _bosses[0];
+        } else if (_bosses.length > 1) {
+          if (run.activeBossId) boss = _bosses.find(e => e.id === run.activeBossId) || null;
+          if (!boss && run.activeBossRef) boss = _bosses.find(e => e === run.activeBossRef) || null;
+          if (!boss) {
+            boss = _bosses.reduce((best, b) => Math.hypot(b.x - p.x, b.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? b : best, _bosses[0]);
+          }
+        }
         if (boss) {
           bossBarWrap.classList.add("active");
           bossNameEl.textContent = `${boss.bossDef.name}${boss.enraged ? " [ЯРОСТЬ!]" : ""}`;
@@ -4089,6 +4099,7 @@
 
       function damageEnemy(e, rawDmg, knockX = 0, knockY = 0, ignoreShield = false) {
         if (e.hp <= 0) return;
+        if (e.type === "boss" || e.isBoss) { run.activeBossId = e.id || null; run.activeBossRef = e; }
         const p = run.player;
         const isCrit = Math.random() < p.critChance;
         let dmg = Math.round(rawDmg * p.dmgMult * (isCrit ? 2 : 1));
@@ -4183,8 +4194,10 @@
         const eh = isElite ? 2.6 : 1, ed = isElite ? 1.38 : 1;
 
         if (type === "boss") {
-          const isFinal = playerHasAllWeaponsMaxed();
-          const bossDef = isFinal ? FINAL_BOSS_DEF : BOSS_DEFS[run.bossCount % BOSS_DEFS.length];
+          const isFinal = playerHasAllWeaponsMaxed() && !run.mirrorSpawned;
+          if (isFinal) run.mirrorSpawned = true;
+          const _randPool = run.mirrorSpawned ? [...BOSS_DEFS, FINAL_BOSS_DEF] : BOSS_DEFS;
+          const bossDef = isFinal ? FINAL_BOSS_DEF : (run.mirrorSpawned ? _randPool[Math.floor(Math.random() * _randPool.length)] : BOSS_DEFS[run.bossCount % BOSS_DEFS.length]);
           run.bossCount++;
           const bossHp = Math.round((820 + run.bossCount * 160) * hpScale * (isFinal ? 1.85 : 1) * (run.mode === "coop" ? 1.35 : 1));
           run.enemies.push({ type: "boss", bossDef, bossWave: w, x, y, r: isFinal ? 42 : 36, hp: bossHp, maxHp: bossHp, speed: (86 + Math.min(78, w * 4.5)) * diff.spdMult, dmg: Math.round(25 * dmgScale * (isFinal ? 1.2 : 1)), color: bossDef.color, xpVal: Math.round(52 * xpScale * (isFinal ? 2 : 1)), flash: 0, fireCd: 1.4, timer: 0, enraged: false, phase: 0, dashState: "chase", lungeTimer: 0, lx: 0, ly: 0, trailCd: 0 });
@@ -4680,7 +4693,27 @@
         if (run.mode !== "ffa") {
           const newWave = 1 + Math.floor(run.time / 25);
           if (newWave > run.wave) { run.wave = newWave; earnStars(1.5, false, true); syncRunRecords(true); showToast(`ВОЛНА ${run.wave}!`, 1700); }
-          if (run.time >= run.nextBossAt) { run.nextBossAt += run.diff.bossEvery; spawnEnemy("boss"); }
+          if (run.time >= run.nextBossAt) {
+            run.nextBossAt += run.diff.bossEvery;
+            if (run.mirrorSpawned && p.lvl > 70) {
+              const maxB = Math.floor((p.lvl - 70) / 7);
+              const bCount = maxB >= 1 ? (1 + Math.floor(Math.random() * maxB)) : 1;
+              if (bCount === 1) {
+                spawnEnemy("boss");
+              } else {
+                const _ancM = pickLivingCoopAnchor();
+                const _baseA = Math.random() * Math.PI * 2;
+                const _distM = (Math.max(vw, vh) / camScale) * 0.56 + 44;
+                for (let bi = 0; bi < bCount; bi++) {
+                  const _ba = _baseA + (bi / bCount) * Math.PI * 2;
+                  spawnEnemy("boss", { x: _ancM.x + Math.cos(_ba) * _distM, y: _ancM.y + Math.sin(_ba) * _distM });
+                }
+                showToast(`⚠ НАШЕСТВИЕ БОССОВ: ×${bCount}!`, 2600);
+              }
+            } else {
+              spawnEnemy("boss");
+            }
+          }
           const isCoopClient = run.mode === "coop" && !isRoomHost();
           if (!isCoopClient && run.time >= run.nextEventAt && !run.activeEvent && !run.beacon) {
             run.nextEventAt = run.time + 30 + Math.random() * 10;
