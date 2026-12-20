@@ -85,14 +85,15 @@
       padding: 8px 10px; font-size: 11px; z-index: 11; pointer-events: none; display: none;
     }
     .live-board.active { display: block; }
-    .live-board.is-pvp {
+    .live-board.is-pvp,
+    .live-board.is-compact {
       top: auto; right: auto; bottom: 58px; left: 14px;
       width: auto; min-width: 0; padding: 5px 10px;
       border-radius: 999px; background: rgba(9, 15, 30, 0.68);
     }
-    .live-board.is-pvp .lb-title,
-    .live-board.is-pvp #liveBoardRows { display: none !important; }
-    .live-board.is-pvp #liveBoardNet { margin: 0 !important; font-size: 10.5px !important; white-space: nowrap; }
+    .live-board .lb-title,
+    .live-board #liveBoardRows { display: none !important; }
+    .live-board #liveBoardNet { margin: 0 !important; font-size: 10.5px !important; white-space: nowrap; }
     .lb-title { font-weight: 800; color: var(--cyan); margin-bottom: 5px; letter-spacing: 0.4px; }
     .lb-row { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; color: var(--text); }
     .lb-row.me { color: var(--gold); font-weight: 800; }
@@ -487,7 +488,7 @@
 
       <div class="live-board" id="liveBoard">
         <div class="lb-title" id="liveBoardTitle">PVP · КИЛЛЫ</div>
-        <div id="liveBoardNet" style="font-size:10px;font-weight:800;margin:2px 0 6px;letter-spacing:.3px;color:#38bdf8;">● RTDB </div>
+        <div id="liveBoardNet" style="font-size:10px;font-weight:800;margin:2px 0 6px;letter-spacing:.3px;color:#38bdf8;">● RTDB</div>
         <div id="liveBoardRows"></div>
       </div>
     </div>
@@ -1285,8 +1286,8 @@
       function updateConnBadge() {
         const all = p2pAllOpen();
         const some = p2pHasOpen();
-        const txt = all ? "P2P ✓ (прямой)" : (some ? "P2P + RTDB ✓" : "RTDB · EU ✓");
-        const hudTxt = all ? "● P2P прямой" : (some ? "● P2P + RTDB" : "● RTDB");
+        const txt = all ? "P2P ✓" : (some ? "P2P + RTDB ✓" : "RTDB ✓");
+        const hudTxt = all ? "● P2P" : (some ? "● P2P + RTDB" : "● RTDB");
         const col = all ? "#4ade80" : (some ? "#a3e635" : "#38bdf8");
         const el = document.getElementById("connStatus");
         if (el && activeRoomId) { el.textContent = txt; el.style.color = col; }
@@ -1426,14 +1427,43 @@
         }
         if (Array.isArray(w.gems)) {
           const nowG = Date.now();
+          const prevGems = new Map(run.gems.filter(pg => pg.id).map(pg => [pg.id, pg]));
+          const pMag = run.player ? (run.player.magnet || 0) : 0;
+          const px = run.player ? run.player.x : 0;
+          const py = run.player ? run.player.y : 0;
           run.gems = w.gems.filter(g => {
             if (!g.id) return true;
             const seen = collectedGemKeys.get(g.id);
             return !seen || nowG - seen > 6000;
-          }).map(g => ({ id: g.id || "", x: g.x, y: g.y, val: g.v || 0, kind: g.k || "xp", big: !!g.b }));
+          }).map(g => {
+            const prev = g.id ? prevGems.get(g.id) : null;
+            const beingPulled = prev && pMag > 0 && Math.hypot(px - prev.x, py - prev.y) < pMag;
+            return {
+              id: g.id || "",
+              x: beingPulled ? prev.x : g.x,
+              y: beingPulled ? prev.y : g.y,
+              val: g.v || 0, kind: g.k || "xp", big: !!g.b
+            };
+          });
         }
         if (Array.isArray(w.pickups)) {
           run.pickups = w.pickups.map(pk => ({ x: pk.x, y: pk.y, kind: pk.k || "med", life: pk.l || 10 }));
+        }
+        run.beacon = w.beacon ? {
+          x: w.beacon.x, y: w.beacon.y, r: w.beacon.r || 68,
+          progress: w.beacon.p || 0, life: w.beacon.l || 10
+        } : null;
+        if (w.activeEvent) {
+          const prevType = run.activeEvent ? run.activeEvent.type : "";
+          run.activeEvent = {
+            type: w.activeEvent.t || "swarm",
+            timer: w.activeEvent.tm || 0,
+            label: w.activeEvent.lb || "",
+            tick: 0.3
+          };
+          if (prevType !== run.activeEvent.type && run.activeEvent.label) showToast(run.activeEvent.label, 2000);
+        } else if ("activeEvent" in w) {
+          run.activeEvent = null;
         }
       }
       function handleP2PMessage(fromId, msg) {
@@ -2069,6 +2099,8 @@
                 putIfChanged("beams", Array.isArray(msg.beams) ? msg.beams.slice(0, 12) : []);
                 putIfChanged("props", Array.isArray(msg.props) ? msg.props.slice(0, 12) : []);
                 putIfChanged("comet", msg.comet || null);
+                putIfChanged("beacon", msg.beacon || null);
+                putIfChanged("activeEvent", msg.activeEvent || null);
                 worldRef.child("ts").set(now).catch(() => {});
               } else if (msg.type === "ffa_bots" && run && run.mode === "ffa") {
                 const payload = {
@@ -3540,7 +3572,7 @@
         } else bossBarWrap.classList.remove("active");
 
         if (run.mode !== "solo") {
-          liveBoard.classList.toggle("is-pvp", run.mode === "ffa");
+          liveBoard.classList.toggle("is-compact", run.mode !== "solo");
           if (liveBoardTitle) liveBoardTitle.textContent = run.mode === "ffa" ? "PVP · КИЛЛЫ" : "КОМАНДА (КООП)";
           updateConnBadge();
           const entries = [{ name: auth.username || "Ты", kills: run.kills, me: true }];
@@ -4136,6 +4168,15 @@
                   x: Math.round(run.comet.x), y: Math.round(run.comet.y),
                   vx: Math.round(run.comet.vx), vy: Math.round(run.comet.vy),
                   r: run.comet.r, hp: Math.round(run.comet.hp), m: Math.round(run.comet.maxHp), l: Math.round(run.comet.life)
+                } : null,
+                beacon: run.beacon ? {
+                  x: Math.round(run.beacon.x), y: Math.round(run.beacon.y), r: run.beacon.r || 68,
+                  p: Math.round((run.beacon.progress || 0) * 100) / 100,
+                  l: Math.round((run.beacon.life || 10) * 10) / 10
+                } : null,
+                activeEvent: run.activeEvent ? {
+                  t: run.activeEvent.type, tm: Math.round((run.activeEvent.timer || 0) * 10) / 10,
+                  lb: run.activeEvent.label || ""
                 } : null
               }));
             }
@@ -5097,6 +5138,7 @@
           ctx.beginPath(); ctx.arc(g.x, g.y, g.kind === "star" ? 6.5 : g.big ? 7 : 5, 0, Math.PI * 2); ctx.fill();
         }
 
+        const _crowd = run.enemies.length + run.eBullets.length > 30;
         for (const e of run.enemies) {
           ctx.save(); ctx.translate(e.x, e.y);
           if (e.type === "kamikaze") {
@@ -5106,8 +5148,80 @@
           }
           if (e.shield > 0) { ctx.strokeStyle = "#38b6ff"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, e.r + 6, 0, Math.PI * 2); ctx.stroke(); }
           if (e.elite) { ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, e.r + 9, 0, Math.PI * 2); ctx.stroke(); }
-          ctx.fillStyle = e.flash > 0 ? "#fff" : e.color; ctx.shadowColor = e.color; ctx.shadowBlur = e.type === "boss" ? 22 : 8;
-          ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = e.flash > 0 ? "#fff" : e.color; ctx.shadowColor = e.color; ctx.shadowBlur = e.type === "boss" ? 20 : (_crowd ? 0 : 8);
+          const _er = e.r;
+          const _ang = Math.atan2((run.player.y - e.y), (run.player.x - e.x));
+          const _poly = (n, rad, rot = 0) => {
+            ctx.beginPath();
+            for (let k = 0; k < n; k++) {
+              const a = rot + (k / n) * Math.PI * 2;
+              const px = Math.cos(a) * rad, py = Math.sin(a) * rad;
+              if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+          };
+          const _star = (n, outerR, innerR, rot = 0) => {
+            ctx.beginPath();
+            for (let k = 0; k < n * 2; k++) {
+              const a = rot + (k / (n * 2)) * Math.PI * 2;
+              const rad = k % 2 === 0 ? outerR : innerR;
+              const px = Math.cos(a) * rad, py = Math.sin(a) * rad;
+              if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+          };
+          if (e.type === "boss") {
+            if (e.bossDef && e.bossDef.id === "mirror") {
+              _poly(8, _er, run.time * 0.9); ctx.fill();
+              ctx.strokeStyle = "#38f9d7"; ctx.lineWidth = 2.5;
+              _poly(4, _er * 0.68, -run.time * 1.4); ctx.stroke();
+            } else {
+              _star(10, _er * 1.06, _er * 0.72, run.time * 0.6); ctx.fill();
+              ctx.fillStyle = "rgba(10,14,26,0.45)";
+              _poly(5, _er * 0.42, -run.time); ctx.fill();
+            }
+          } else if (e.type === "runner" || e.type === "mini") {
+            _poly(3, _er * 1.15, _ang); ctx.fill();
+          } else if (e.type === "dasher") {
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(_ang) * _er * 1.45, Math.sin(_ang) * _er * 1.45);
+            ctx.lineTo(Math.cos(_ang + 2.45) * _er * 1.05, Math.sin(_ang + 2.45) * _er * 1.05);
+            ctx.lineTo(Math.cos(_ang - 2.45) * _er * 1.05, Math.sin(_ang - 2.45) * _er * 1.05);
+            ctx.closePath(); ctx.fill();
+          } else if (e.type === "tank") {
+            ctx.rotate(run.time * 0.35);
+            ctx.beginPath(); ctx.rect(-_er * 0.85, -_er * 0.85, _er * 1.7, _er * 1.7); ctx.fill();
+          } else if (e.type === "shooter") {
+            _poly(4, _er * 1.18, _ang); ctx.fill();
+          } else if (e.type === "sniper") {
+            ctx.rotate(_ang);
+            ctx.beginPath();
+            ctx.moveTo(_er * 1.45, 0); ctx.lineTo(0, _er * 0.58);
+            ctx.lineTo(-_er * 1.15, 0); ctx.lineTo(0, -_er * 0.58);
+            ctx.closePath(); ctx.fill();
+          } else if (e.type === "kamikaze") {
+            _star(6, _er * 1.25, _er * 0.58, run.time * 4.5); ctx.fill();
+          } else if (e.type === "splitter") {
+            _poly(6, _er * 1.08, run.time * 0.8); ctx.fill();
+          } else if (e.type === "shielder") {
+            _poly(8, _er * 1.05, run.time * 0.3); ctx.fill();
+          } else if (e.type === "bomber") {
+            _poly(5, _er * 1.12, -run.time * 0.9); ctx.fill();
+          } else if (e.type === "nest") {
+            _star(8, _er * 1.12, _er * 0.72, run.time * 0.4); ctx.fill();
+          } else if (e.type === "leech") {
+            ctx.rotate(_ang);
+            ctx.beginPath();
+            ctx.moveTo(_er * 1.35, 0); ctx.lineTo(-_er * 0.3, _er * 0.72);
+            ctx.lineTo(-_er * 1.0, 0); ctx.lineTo(-_er * 0.3, -_er * 0.72);
+            ctx.closePath(); ctx.fill();
+          } else if (e.type === "goliath") {
+            _star(4, _er * 1.22, _er * 0.62, Math.PI / 4 + run.time * 0.35); ctx.fill();
+            ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.lineWidth = 2;
+            _poly(6, _er * 0.62, -run.time * 0.5); ctx.stroke();
+          } else {
+            ctx.beginPath(); ctx.arc(0, 0, _er, 0, Math.PI * 2); ctx.fill();
+          }
           ctx.restore();
         }
 
