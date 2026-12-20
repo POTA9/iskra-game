@@ -1275,6 +1275,7 @@
       }
       let _gemSeq = 0;
       const collectedGemKeys = new Map();
+      const collectedPropKeys = new Map();
       function markGemCollected(gid) {
         if (!gid) return;
         const now = Date.now();
@@ -1282,6 +1283,24 @@
         if (collectedGemKeys.size > 160) {
           for (const [k, t] of collectedGemKeys) { if (now - t > 6000) collectedGemKeys.delete(k); }
         }
+      }
+      function markPropUsed(pid) {
+        if (!pid) return;
+        const now = Date.now();
+        collectedPropKeys.set(pid, now);
+        if (collectedPropKeys.size > 80) {
+          for (const [k, t] of collectedPropKeys) { if (now - t > 10000) collectedPropKeys.delete(k); }
+        }
+      }
+      function pickLivingCoopAnchor() {
+        const list = [];
+        if (run && !run.spectating && run.player && run.player.hp > 0) list.push(run.player);
+        if (run && run.mode === "coop") {
+          for (const pr of peers.values()) {
+            if (pr.alive && !pr.spectator && pr.hasState) list.push(pr);
+          }
+        }
+        return list.length ? list[Math.floor(Math.random() * list.length)] : (run ? run.player : { x: 0, y: 0 });
       }
       function updateConnBadge() {
         const all = p2pAllOpen();
@@ -1367,10 +1386,17 @@
         if (typeof w.wave === "number") run.wave = w.wave;
         if (typeof w.time === "number" && Math.abs(w.time - run.time) > 0.8) run.time = w.time;
         if (Array.isArray(w.props)) {
-          run.props = w.props.map(pr => ({
-            kind: pr.k || "crystal", x: pr.x, y: pr.y, r: pr.r || 16,
+          const nowP = Date.now();
+          run.props = w.props.filter(pr => {
+            if (!pr.id) return true;
+            const seen = collectedPropKeys.get(pr.id);
+            return !seen || nowP - seen > 10000;
+          }).map(pr => ({
+            id: pr.id || "", kind: pr.k || "crystal", x: pr.x, y: pr.y, r: pr.r || 16,
             hp: pr.hp || 999, maxHp: pr.m || 999, life: pr.l || 10, spin: pr.sp || 0
           }));
+        } else if (Array.isArray(w.enemies)) {
+          run.props = [];
         }
         run.comet = w.comet ? {
           x: w.comet.x, y: w.comet.y, vx: w.comet.vx, vy: w.comet.vy,
@@ -1525,6 +1551,12 @@
         } else if (msg.type === "coop_dmg" && run && run.mode === "coop" && isRoomHost() && msg.eid) {
           const target = run.enemies.find(e => e.id === msg.eid);
           if (target) damageEnemy(target, msg.dmg || 14);
+        } else if (msg.type === "coop_prop_use" && run && run.mode === "coop" && msg.pid) {
+          markPropUsed(msg.pid);
+          if (isRoomHost()) {
+            const idx = run.props.findIndex(pp => pp.id === msg.pid);
+            if (idx >= 0) run.props.splice(idx, 1);
+          }
         } else if (msg.type === "coop_world" && run && run.mode === "coop" && !isRoomHost()) {
           applyCoopWorldSnapshot(msg);
         } else if (msg.type === "ffa_bots" && run && run.mode === "ffa" && !isRoomHost()) {
@@ -2088,6 +2120,9 @@
               } else if (msg.type === "coop_dmg" && run && run.mode === "coop") {
                 p2pSendRaw({ type: "coop_dmg", eid: msg.eid || "", dmg: Math.round(msg.dmg || 14), ts: now });
                 if (!allP2P) myRef.child("dmgPulse").set({ eid: msg.eid || "", dmg: Math.round(msg.dmg || 14), ts: now }).catch(() => {});
+              } else if (msg.type === "coop_prop_use" && run && run.mode === "coop") {
+                p2pSendRaw({ type: "coop_prop_use", pid: msg.pid || "", ts: now });
+                if (!allP2P) myRef.child("propPulse").set({ pid: msg.pid || "", ts: now }).catch(() => {});
               } else if (msg.type === "coop_world" && run && run.mode === "coop") {
                 p2pSendRaw({ ...msg, ts: now });
                 if (allP2P) return;
@@ -2176,7 +2211,7 @@
         inWaitingRoom = false;
         roomPhase = "playing";
         hideAllOverlays();
-        collectedGemKeys.clear(); _gemSeq = 0; coopSyncTimer = 0; lastTs = 0;
+        collectedGemKeys.clear(); collectedPropKeys.clear(); _gemSeq = 0; coopSyncTimer = 0; lastTs = 0;
         newRun();
         // Spawn all real players evenly on a tight circle near center so everyone sees each other immediately!
         const list = Array.isArray(rosterIds) && rosterIds.length ? rosterIds : getRoomParticipants().map(p => p.id);
@@ -2374,6 +2409,15 @@
                   if (target) damageEnemy(target, dp.dmg || 14);
                 }
               });
+              checkEv("propPulse", d.propPulse, (pp) => {
+                if (run.mode === "coop" && pp.pid) {
+                  markPropUsed(pp.pid);
+                  if (isRoomHost()) {
+                    const idx = run.props.findIndex(x => x.id === pp.pid);
+                    if (idx >= 0) run.props.splice(idx, 1);
+                  }
+                }
+              });
             }
           });
           for (const [pid] of [...peers.entries()]) {
@@ -2450,7 +2494,7 @@
           if (snapData.difficulty && DIFFICULTIES.some(d => d.id === snapData.difficulty)) {
             save.difficulty = snapData.difficulty;
           }
-          collectedGemKeys.clear(); _gemSeq = 0; coopSyncTimer = 0; lastTs = 0;
+          collectedGemKeys.clear(); collectedPropKeys.clear(); _gemSeq = 0; coopSyncTimer = 0; lastTs = 0;
           hideAllOverlays();
           newRun();
           run.spectating = joinAsSpec;
@@ -3106,7 +3150,7 @@
           fbRtdb.ref("rooms").child(activeRoomId).remove().catch(() => {});
         }
         disconnectWS();
-        collectedGemKeys.clear();
+        collectedGemKeys.clear(); collectedPropKeys.clear();
         _gemSeq = 0;
         if (run) { syncRunRecords(true); run = null; }
         liveBoard.classList.remove("active");
@@ -3800,7 +3844,7 @@
         const p = run.player, w = run.wave, diff = run.diff;
         let x, y;
         if (customPos) { x = customPos.x; y = customPos.y; }
-        else { const a = Math.random() * Math.PI * 2, dist = (Math.max(vw, vh) / camScale) * 0.56 + 44; x = p.x + Math.cos(a) * dist; y = p.y + Math.sin(a) * dist; }
+        else { const a = Math.random() * Math.PI * 2, dist = (Math.max(vw, vh) / camScale) * 0.56 + 44; const _ancE = pickLivingCoopAnchor(); x = _ancE.x + Math.cos(a) * dist; y = _ancE.y + Math.sin(a) * dist; }
 
         let type = forcedType;
         if (!type) {
@@ -4163,11 +4207,14 @@
                 pickups: run.pickups.slice(0, 10).map(pk => ({
                   x: Math.round(pk.x), y: Math.round(pk.y), k: pk.kind || "med", l: Math.round(pk.life || 10)
                 })),
-                props: run.props.slice(0, 10).map(pr => ({
-                  k: pr.kind, x: Math.round(pr.x), y: Math.round(pr.y), r: pr.r,
-                  hp: Math.round(pr.hp || 999), m: Math.round(pr.maxHp || 999),
-                  l: Math.round(pr.life || 10), sp: Math.round((pr.spin || 0) * 100) / 100
-                })),
+                props: run.props.slice(0, 12).map(pr => {
+                  if (!pr.id) pr.id = `pr_${++_gemSeq}`;
+                  return {
+                    id: pr.id, k: pr.kind, x: Math.round(pr.x), y: Math.round(pr.y), r: pr.r,
+                    hp: Math.round(pr.hp || 999), m: Math.round(pr.maxHp || 999),
+                    l: Math.round(pr.life || 10), sp: Math.round((pr.spin || 0) * 100) / 100
+                  };
+                }),
                 comet: run.comet ? {
                   x: Math.round(run.comet.x), y: Math.round(run.comet.y),
                   vx: Math.round(run.comet.vx), vy: Math.round(run.comet.vy),
@@ -4281,7 +4328,8 @@
             audio.alert();
             if (pick === "beacon") {
               const a = Math.random() * Math.PI * 2;
-              run.beacon = { x: p.x + Math.cos(a) * 200, y: p.y + Math.sin(a) * 200, r: 68, progress: 0, life: 16 };
+              const _ancB = pickLivingCoopAnchor();
+              run.beacon = { x: _ancB.x + Math.cos(a) * 200, y: _ancB.y + Math.sin(a) * 200, r: 68, progress: 0, life: 16 };
               showToast("МАЯК! Удержи круг 3.5с!", 2200);
             } else {
               run.activeEvent = { type: pick, timer: pick === "swarm" ? 10 : 9, label: pick === "swarm" ? "⚠ РОЙ" : pick === "storm" ? "⚡ БУРЯ" : "★ ЗВЁЗДНЫЙ ДОЖДЬ", tick: 0.3 };
@@ -4294,12 +4342,10 @@
               if (ev.type === "swarm" && ev.tick <= 0) { ev.tick = 0.72; for (let i = 0; i < 3; i++) spawnEnemy("runner"); }
               if (ev.type === "storm" && ev.tick <= 0) {
                 ev.tick = 1.0;
-                const tgtPos = (run.mode === "coop" && peers.size > 0 && Math.random() < 0.5)
-                  ? (() => { const al = [...peers.values()].filter(pr => pr.alive && !pr.spectator); return al.length ? al[Math.floor(Math.random() * al.length)] : p; })()
-                  : p;
+                const tgtPos = pickLivingCoopAnchor();
                 run.hazards.push({ x: tgtPos.x + (Math.random() - 0.5) * 380, y: tgtPos.y + (Math.random() - 0.5) * 280, r: 66, fuse: 1.2, maxFuse: 1.2, dmg: Math.round((20 + run.wave * 3) * run.diff.dmgMult * 0.75), source: "Разряд бури" });
               }
-              if (ev.type === "starrain" && ev.tick <= 0) { ev.tick = 0.75; const a = Math.random() * Math.PI * 2; run.gems.push({ id: `g_${++_gemSeq}`, x: p.x + Math.cos(a) * 160, y: p.y + Math.sin(a) * 160, val: 6 + run.wave, kind: Math.random() < 0.35 ? "star" : "xp", big: true }); }
+              if (ev.type === "starrain" && ev.tick <= 0) { ev.tick = 0.75; const a = Math.random() * Math.PI * 2; const _ancR = pickLivingCoopAnchor(); run.gems.push({ id: `g_${++_gemSeq}`, x: _ancR.x + Math.cos(a) * 160, y: _ancR.y + Math.sin(a) * 160, val: 6 + run.wave, kind: Math.random() < 0.35 ? "star" : "xp", big: true }); }
             }
             if (ev.timer <= 0) run.activeEvent = null;
           }
@@ -4808,12 +4854,14 @@
           run.propTimer = 9 + Math.random() * 5;
           const pa = Math.random() * Math.PI * 2;
           const pd = 180 + Math.random() * 280;
+          const _anc = pickLivingCoopAnchor();
           const kindRoll = Math.random();
           const kind = kindRoll < 0.42 ? "crystal" : kindRoll < 0.72 ? "boost" : "gravity";
           run.props.push({
+            id: `pr_${++_gemSeq}`,
             kind,
-            x: p.x + Math.cos(pa) * pd,
-            y: p.y + Math.sin(pa) * pd,
+            x: _anc.x + Math.cos(pa) * pd,
+            y: _anc.y + Math.sin(pa) * pd,
             r: kind === "gravity" ? 72 : kind === "boost" ? 32 : 16,
             hp: kind === "crystal" ? 35 + run.wave * 8 : 999,
             maxHp: kind === "crystal" ? 35 + run.wave * 8 : 999,
@@ -4826,7 +4874,12 @@
           pr.life -= dt; pr.spin += dt * 1.4;
           if (pr.orbitCd > 0) pr.orbitCd -= dt;
           if (pr.life <= 0) { run.props.splice(i, 1); continue; }
-          if (pr.kind === "boost" && Math.hypot(p.x - pr.x, p.y - pr.y) < pr.r + p.r) {
+          if (pr.kind === "boost" && !run.spectating && p.hp > 0 && Math.hypot(p.x - pr.x, p.y - pr.y) < pr.r + p.r) {
+            if (run.mode === "coop") {
+              if (!pr.id && isRoomHost()) pr.id = `pr_${++_gemSeq}`;
+              if (pr.id) markPropUsed(pr.id);
+              if (pr.id && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_prop_use", pid: pr.id }));
+            }
             run.overdriveTimer = Math.max(run.overdriveTimer, 4.5);
             audio.pickup();
             addText(p.x, p.y - 24, "⚡ УСКОРЕНИЕ!", "#38f9d7", true);
@@ -4882,7 +4935,8 @@
         if (canSpawnComet && !run.comet && run.cometTimer <= 0) {
           run.cometTimer = 34 + Math.random() * 18;
           const side = Math.random() * Math.PI * 2;
-          const sx = p.x + Math.cos(side) * 440, sy = p.y + Math.sin(side) * 440;
+          const _ancC = pickLivingCoopAnchor();
+          const sx = _ancC.x + Math.cos(side) * 440, sy = _ancC.y + Math.sin(side) * 440;
           const angTo = side + Math.PI + (Math.random() - 0.5) * 0.6;
           run.comet = {
             x: sx, y: sy, vx: Math.cos(angTo) * 175, vy: Math.sin(angTo) * 175,
