@@ -1412,12 +1412,16 @@
             x: hz.x, y: hz.y, r: hz.r || 60, fuse: hz.f || 0.5,
             maxFuse: hz.mf || 1, dmg: hz.d || 15, source: hz.s || ""
           }));
+        } else if (Array.isArray(w.enemies)) {
+          run.hazards = [];
         }
         if (Array.isArray(w.ePools)) {
           run.ePools = w.ePools.map(ep => ({
             x: ep.x, y: ep.y, r: ep.r || 50, life: ep.l || 1,
             tick: 0.4, dmg: ep.d || 8, source: ep.s || ""
           }));
+        } else if (Array.isArray(w.enemies)) {
+          run.ePools = [];
         }
         if (Array.isArray(w.beams)) {
           run.beams = w.beams.map(bm => ({
@@ -4270,7 +4274,8 @@
           const newWave = 1 + Math.floor(run.time / 25);
           if (newWave > run.wave) { run.wave = newWave; earnStars(1.5, false, true); syncRunRecords(true); showToast(`ВОЛНА ${run.wave}!`, 1700); }
           if (run.time >= run.nextBossAt) { run.nextBossAt += run.diff.bossEvery; spawnEnemy("boss"); }
-          if (run.time >= run.nextEventAt && !run.activeEvent && !run.beacon) {
+          const isCoopClient = run.mode === "coop" && !isRoomHost();
+          if (!isCoopClient && run.time >= run.nextEventAt && !run.activeEvent && !run.beacon) {
             run.nextEventAt = run.time + 30 + Math.random() * 10;
             const pick = ["swarm", "storm", "starrain", "beacon"][Math.floor(Math.random() * 4)];
             audio.alert();
@@ -4285,14 +4290,28 @@
           }
           if (run.activeEvent) {
             const ev = run.activeEvent; ev.timer -= dt; ev.tick -= dt;
-            if (ev.type === "swarm" && ev.tick <= 0) { ev.tick = 0.72; for (let i = 0; i < 3; i++) spawnEnemy("runner"); }
-            if (ev.type === "storm" && ev.tick <= 0) { ev.tick = 1.0; run.hazards.push({ x: p.x + (Math.random() - 0.5) * 380, y: p.y + (Math.random() - 0.5) * 280, r: 66, fuse: 1.2, maxFuse: 1.2, dmg: Math.round((20 + run.wave * 3) * run.diff.dmgMult * 0.75), source: "Разряд бури" }); }
-            if (ev.type === "starrain" && ev.tick <= 0) { ev.tick = 0.75; const a = Math.random() * Math.PI * 2; run.gems.push({ x: p.x + Math.cos(a) * 160, y: p.y + Math.sin(a) * 160, val: 6 + run.wave, kind: Math.random() < 0.35 ? "star" : "xp", big: true }); }
+            if (!isCoopClient) {
+              if (ev.type === "swarm" && ev.tick <= 0) { ev.tick = 0.72; for (let i = 0; i < 3; i++) spawnEnemy("runner"); }
+              if (ev.type === "storm" && ev.tick <= 0) {
+                ev.tick = 1.0;
+                const tgtPos = (run.mode === "coop" && peers.size > 0 && Math.random() < 0.5)
+                  ? (() => { const al = [...peers.values()].filter(pr => pr.alive && !pr.spectator); return al.length ? al[Math.floor(Math.random() * al.length)] : p; })()
+                  : p;
+                run.hazards.push({ x: tgtPos.x + (Math.random() - 0.5) * 380, y: tgtPos.y + (Math.random() - 0.5) * 280, r: 66, fuse: 1.2, maxFuse: 1.2, dmg: Math.round((20 + run.wave * 3) * run.diff.dmgMult * 0.75), source: "Разряд бури" });
+              }
+              if (ev.type === "starrain" && ev.tick <= 0) { ev.tick = 0.75; const a = Math.random() * Math.PI * 2; run.gems.push({ id: `g_${++_gemSeq}`, x: p.x + Math.cos(a) * 160, y: p.y + Math.sin(a) * 160, val: 6 + run.wave, kind: Math.random() < 0.35 ? "star" : "xp", big: true }); }
+            }
             if (ev.timer <= 0) run.activeEvent = null;
           }
           if (run.beacon) {
             const b = run.beacon; b.life -= dt;
-            if (Math.hypot(p.x - b.x, p.y - b.y) <= b.r) {
+            let someoneIn = Math.hypot(p.x - b.x, p.y - b.y) <= b.r && !run.spectating && p.hp > 0;
+            if (!someoneIn && run.mode === "coop") {
+              for (const pr of peers.values()) {
+                if (pr.alive && !pr.spectator && Math.hypot(pr.x - b.x, pr.y - b.y) <= b.r) { someoneIn = true; break; }
+              }
+            }
+            if (someoneIn && !isCoopClient) {
               b.progress += dt / 3.5;
               if (b.progress >= 1) { audio.pickup(); earnStars(5, true, true); run.overdriveTimer = Math.max(run.overdriveTimer, 7); grantXp(Math.round(p.xpNeed * 0.4)); burst(b.x, b.y, "#ffd166", 24, 210); run.beacon = null; }
             }
