@@ -1301,6 +1301,36 @@
           for (const [k, t] of collectedPickupKeys) { if (now - t > 10000) collectedPickupKeys.delete(k); }
         }
       }
+      function applyBeaconReward(bx, by, ts = 0) {
+        if (!run) return;
+        if (ts && ts <= (run._lastBeaconDoneTs || 0)) return;
+        if (ts) run._lastBeaconDoneTs = ts;
+        const p = run.player;
+        const wasDead = run.spectating || p.hp <= 0;
+        if (wasDead) {
+          run.spectating = false;
+          run.specTargetId = "";
+          run.deathCause = "";
+          p.hp = p.maxHp;
+          p.invuln = 2.0;
+          p.woundTimer = 0;
+          if (Number.isFinite(bx) && Number.isFinite(by)) {
+            p.x = bx + (Math.random() - 0.5) * 44;
+            p.y = by + (Math.random() - 0.5) * 44;
+          }
+          updateSpectatorUI();
+          if (ws && ws.readyState === 1) {
+            ws.send(JSON.stringify({ type: "state", x: Math.round(p.x), y: Math.round(p.y), vx: 0, vy: 0, hp: p.hp, maxHp: p.maxHp, kills: run.kills, alive: true }));
+          }
+        }
+        audio.pickup();
+        earnStars(5, true, true);
+        run.overdriveTimer = Math.max(run.overdriveTimer, 7);
+        grantXp(Math.round(p.xpNeed * 0.4));
+        if (Number.isFinite(bx) && Number.isFinite(by)) burst(bx, by, "#ffd166", 24, 210);
+        showToast(wasDead ? "МАЯК! Ты воскрешён! +5 ★" : "МАЯК ЗАХВАЧЕН! +5 ★ · Команда в строю!", 2800);
+        run.beacon = null;
+      }
       function pickLivingCoopAnchor() {
         const list = [];
         if (run && !run.spectating && run.player && run.player.hp > 0) list.push(run.player);
@@ -1387,6 +1417,35 @@
           });
         }
       }
+      function applyCoopReward(kind, data, ts) {
+        if (!run || run.mode !== "coop") return;
+        const key = `${kind}:${ts || 0}:${data && data.id ? data.id : ""}`;
+        if (!run._coopRewardKeys) run._coopRewardKeys = new Set();
+        if (run._coopRewardKeys.has(key)) return;
+        run._coopRewardKeys.add(key);
+        if (run._coopRewardKeys.size > 60) {
+          const first = run._coopRewardKeys.values().next().value;
+          run._coopRewardKeys.delete(first);
+        }
+        const rx = typeof (data && data.x) === "number" ? data.x : run.player.x;
+        const ry = typeof (data && data.y) === "number" ? data.y : run.player.y;
+        if (kind === "boss") {
+          audio.boom(); cam.shake = 14; run.hitstop = 0.08;
+          earnStars(10, true, true);
+          run.rerolls = Math.min(5, run.rerolls + 1);
+          showToast(`${(data && data.name) || "БОСС"} ПОВЕРЖЕН!`, 2200);
+        } else if (kind === "crystal") {
+          audio.gem();
+          burst(rx, ry, "#ffd166", 18, 190);
+          addText(rx, ry - 16, "+КРИСТАЛЛ ★", "#ffd166", true);
+          earnStars(2, false, true);
+        } else if (kind === "comet") {
+          audio.boom();
+          earnStars(5, true, true);
+          burst(rx, ry, "#ffd166", 28, 250);
+          addText(rx, ry - 20, "КОМЕТА! +5 ★", "#ffd166", true);
+        }
+      }
       function applyCoopWorldSnapshot(w) {
         if (!run || run.mode !== "coop" || isRoomHost() || !w) return;
         const ts = w.ts || 0;
@@ -1394,6 +1453,9 @@
         if (ts) run._lastWorldTs = ts;
         if (typeof w.wave === "number") run.wave = w.wave;
         if (typeof w.time === "number" && Math.abs(w.time - run.time) > 0.8) run.time = w.time;
+        if (typeof w.kills === "number" && w.kills > run.kills) run.kills = w.kills;
+        if (typeof w.combo === "number") run.combo = w.combo;
+        if (typeof w.comboTimer === "number") run.comboTimer = w.comboTimer;
         if (Array.isArray(w.props)) {
           const nowP = Date.now();
           run.props = w.props.filter(pr => {
@@ -1418,6 +1480,7 @@
               x: w.comet.x, y: w.comet.y, vx: w.comet.vx, vy: w.comet.vy,
               r: w.comet.r || 15, hp: w.comet.hp, maxHp: w.comet.m, life: w.comet.l
             };
+            showToast("☄️ ЗВЁЗДНАЯ КОМЕТА! Сбей её за +5 ★!", 2400);
           }
         } else {
           run.comet = null;
@@ -1573,7 +1636,8 @@
           hitPlayer(msg.dmg || 12, msg.fromName || "Соперник", msg.fromId || fromId);
         } else if (msg.type === "kill" && run) {
           if (msg.killerId && msg.killerId === myKey && run.mode === "ffa") {
-            run.kills++; earnStars(4, false, false); showToast(`Ты выбил ${msg.victim}! +4 ★`, 1600);
+            const st = typeof msg.stars === "number" ? msg.stars : 4;
+            run.kills++; if (!msg.isBot) save.pvpKills++; earnStars(st, false, false); showToast(`Ты выбил ${msg.victim}! +${st} ★`, 1600);
           } else {
             showToast(`${msg.killer} ⚔ ${msg.victim}`, 1500);
           }
@@ -1607,6 +1671,25 @@
           if (isRoomHost()) {
             const idx = run.pickups.findIndex(x => x.id === msg.pkid);
             if (idx >= 0) run.pickups.splice(idx, 1);
+          }
+        } else if (msg.type === "coop_beacon_done" && run && run.mode === "coop") {
+          applyBeaconReward(msg.bx, msg.by, msg.ts || Date.now());
+        } else if (msg.type === "coop_reward" && run && run.mode === "coop") {
+          applyCoopReward(msg.kind, msg.data || {}, msg.ts || Date.now());
+        } else if (msg.type === "ffa_bot_dmg" && run && run.mode === "ffa" && isRoomHost() && msg.bid) {
+          const bot = run.bots.find(b => b.id === msg.bid);
+          if (bot && bot.respawn <= 0 && bot.hp > 0) {
+            const d = Math.max(1, Math.round(msg.dmg || 14));
+            bot.hp -= d;
+            addText(bot.x, bot.y - 18, `-${d}`, "#ffd166");
+            if (bot.hp <= 0) {
+              bot.hp = 0;
+              bot.respawn = run.isBR ? 999999 : 3.0;
+              burst(bot.x, bot.y, bot.color, 20, 200);
+              if (ws && ws.readyState === 1) {
+                ws.send(JSON.stringify({ type: "kill", killerId: msg.fromId || fromId, killer: msg.fromName || "Игрок", victim: bot.name, stars: 2, isBot: true }));
+              }
+            }
           }
         } else if (msg.type === "coop_world" && run && run.mode === "coop" && !isRoomHost()) {
           applyCoopWorldSnapshot(msg);
@@ -2170,8 +2253,9 @@
                 p2pSendRaw({ type: "hit", targetId: msg.targetId, dmg: msg.dmg, fromName: msg.fromName || auth.username || "Игрок", fromId: msg.fromId || myKey, ts: now });
                 if (!allP2P) myRef.child("hit").set({ targetId: msg.targetId, dmg: msg.dmg, fromName: msg.fromName || auth.username || "Игрок", fromId: msg.fromId || myKey, ts: now }).catch(() => {});
               } else if (msg.type === "kill") {
-                p2pSendRaw({ type: "kill", killerId: msg.killerId, killer: msg.killer, victim: msg.victim, ts: now });
-                if (!allP2P) myRef.child("kill").set({ killerId: msg.killerId, killer: msg.killer, victim: msg.victim, ts: now }).catch(() => {});
+                const kStars = typeof msg.stars === "number" ? msg.stars : 4;
+                p2pSendRaw({ type: "kill", killerId: msg.killerId, killer: msg.killer, victim: msg.victim, stars: kStars, isBot: !!msg.isBot, ts: now });
+                if (!allP2P) myRef.child("kill").set({ killerId: msg.killerId, killer: msg.killer, victim: msg.victim, stars: kStars, isBot: !!msg.isBot, ts: now }).catch(() => {});
               } else if (msg.type === "coop_team_xp") {
                 p2pSendRaw({ type: "coop_team_xp", gid: msg.gid || "", kind: msg.kind || "xp", val: msg.val || 4, ts: now });
                 if (!allP2P) myRef.child("xpPulse").set({ gid: msg.gid || "", kind: msg.kind || "xp", val: msg.val || 4, ts: now }).catch(() => {});
@@ -2190,12 +2274,26 @@
               } else if (msg.type === "coop_pickup_use" && run && run.mode === "coop") {
                 p2pSendRaw({ type: "coop_pickup_use", pkid: msg.pkid || "", ts: now });
                 if (!allP2P) myRef.child("pickupPulse").set({ pkid: msg.pkid || "", ts: now }).catch(() => {});
+              } else if (msg.type === "coop_beacon_done" && run && run.mode === "coop") {
+                const bTs = msg.ts || now;
+                p2pSendRaw({ type: "coop_beacon_done", bx: msg.bx || 0, by: msg.by || 0, ts: bTs });
+                if (!allP2P) myRef.child("beaconPulse").set({ bx: msg.bx || 0, by: msg.by || 0, ts: bTs }).catch(() => {});
+              } else if (msg.type === "coop_reward" && run && run.mode === "coop") {
+                const rTs = msg.ts || now;
+                p2pSendRaw({ type: "coop_reward", kind: msg.kind || "", data: msg.data || {}, ts: rTs });
+                if (!allP2P) myRef.child("rewardPulse").set({ kind: msg.kind || "", data: msg.data || {}, ts: rTs }).catch(() => {});
+              } else if (msg.type === "ffa_bot_dmg" && run && run.mode === "ffa") {
+                p2pSendRaw({ type: "ffa_bot_dmg", bid: msg.bid || "", dmg: Math.round(msg.dmg || 14), fromId: msg.fromId || myKey, fromName: msg.fromName || "Игрок", ts: now });
+                if (!allP2P) myRef.child("botDmgPulse").set({ bid: msg.bid || "", dmg: Math.round(msg.dmg || 14), fromId: msg.fromId || myKey, fromName: msg.fromName || "Игрок", ts: now }).catch(() => {});
               } else if (msg.type === "coop_world" && run && run.mode === "coop") {
                 p2pSendRaw({ ...msg, ts: now });
                 if (allP2P) return;
                 // RTDB fallback: delta-sync with expanded cap (bosses first, up to 120 enemies)
                 putIfChanged("wave", Math.round(msg.wave || 1));
                 putIfChanged("time", Math.round((Number(msg.time) || 0) * 2) / 2);
+                putIfChanged("kills", Math.round(msg.kills || 0));
+                putIfChanged("combo", Math.round(msg.combo || 0));
+                putIfChanged("comboTimer", Math.round((msg.comboTimer || 0) * 10) / 10);
                 putIfChanged("enemies", Array.isArray(msg.enemies) ? msg.enemies.slice(0, 120) : []);
                 putIfChanged("gems", Array.isArray(msg.gems) ? msg.gems.slice(0, 45) : []);
                 putIfChanged("pickups", Array.isArray(msg.pickups) ? msg.pickups.slice(0, 12) : []);
@@ -2448,10 +2546,11 @@
               });
               checkEv("kill", d.kill, (k) => {
                 if (k.killerId === myKey && run.mode === "ffa") {
+                  const kSt = typeof k.stars === "number" ? k.stars : 4;
                   run.kills++;
-                  save.pvpKills++;
-                  earnStars(4, false, false);
-                  showToast(`Ты выбил ${k.victim}! +4 ★`, 1600);
+                  if (!k.isBot) save.pvpKills++;
+                  earnStars(kSt, false, false);
+                  showToast(`Ты выбил ${k.victim}! +${kSt} ★`, 1600);
                 } else {
                   showToast(`${k.killer} ⚔ ${k.victim}`, 1500);
                 }
@@ -2502,6 +2601,34 @@
                   if (isRoomHost()) {
                     const idx = run.pickups.findIndex(x => x.id === pk.pkid);
                     if (idx >= 0) run.pickups.splice(idx, 1);
+                  }
+                }
+              });
+              checkEv("beaconPulse", d.beaconPulse, (bp) => {
+                if (run.mode === "coop") {
+                  applyBeaconReward(bp.bx, bp.by, bp.ts || Date.now());
+                }
+              });
+              checkEv("rewardPulse", d.rewardPulse, (rp) => {
+                if (run.mode === "coop") {
+                  applyCoopReward(rp.kind, rp.data || {}, rp.ts || Date.now());
+                }
+              });
+              checkEv("botDmgPulse", d.botDmgPulse, (bd) => {
+                if (run.mode === "ffa" && isRoomHost() && bd.bid) {
+                  const bot = run.bots.find(b => b.id === bd.bid);
+                  if (bot && bot.respawn <= 0 && bot.hp > 0) {
+                    const dmgVal = Math.max(1, Math.round(bd.dmg || 14));
+                    bot.hp -= dmgVal;
+                    addText(bot.x, bot.y - 18, `-${dmgVal}`, "#ffd166");
+                    if (bot.hp <= 0) {
+                      bot.hp = 0;
+                      bot.respawn = run.isBR ? 999999 : 3.0;
+                      burst(bot.x, bot.y, bot.color, 20, 200);
+                      if (ws && ws.readyState === 1) {
+                        ws.send(JSON.stringify({ type: "kill", killerId: bd.fromId || pid, killer: bd.fromName || "Игрок", victim: bot.name, stars: 2, isBot: true }));
+                      }
+                    }
                   }
                 }
               });
@@ -3830,10 +3957,16 @@
         pr.hp -= dmg;
         burst(pr.x, pr.y, "#72efdd", 5, 90);
         if (pr.hp <= 0) {
-          audio.gem();
-          burst(pr.x, pr.y, "#ffd166", 18, 190);
-          addText(pr.x, pr.y - 16, "+КРИСТАЛЛ ★", "#ffd166", true);
-          earnStars(2, false, true);
+          const rTs = Date.now();
+          if (run.mode === "coop") {
+            applyCoopReward("crystal", { id: pr.id || "", x: Math.round(pr.x), y: Math.round(pr.y) }, rTs);
+            if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_reward", kind: "crystal", data: { id: pr.id || "", x: Math.round(pr.x), y: Math.round(pr.y) }, ts: rTs }));
+          } else {
+            audio.gem();
+            burst(pr.x, pr.y, "#ffd166", 18, 190);
+            addText(pr.x, pr.y - 16, "+КРИСТАЛЛ ★", "#ffd166", true);
+            earnStars(2, false, true);
+          }
           for (let k = 0; k < 4; k++) {
             const ga = (k / 4) * Math.PI * 2;
             run.gems.push({ id: `g_${++_gemSeq}`, x: pr.x + Math.cos(ga) * 16, y: pr.y + Math.sin(ga) * 16, val: 12 + run.wave * 2, kind: "xp", big: true });
@@ -3855,11 +3988,17 @@
         cm.hp -= dmg;
         burst(cm.x, cm.y, "#ffd166", 6, 120);
         if (cm.hp <= 0) {
-          audio.boom();
-          earnStars(5, true, true);
-          burst(cm.x, cm.y, "#ffd166", 28, 250);
-          run.pickups.push({ x: cm.x, y: cm.y, kind: "med", life: 16 });
-          addText(cm.x, cm.y - 20, "КОМЕТА! +5 ★", "#ffd166", true);
+          const rTs = Date.now();
+          if (run.mode === "coop") {
+            applyCoopReward("comet", { id: String(rTs), x: Math.round(cm.x), y: Math.round(cm.y) }, rTs);
+            if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_reward", kind: "comet", data: { id: String(rTs), x: Math.round(cm.x), y: Math.round(cm.y) }, ts: rTs }));
+          } else {
+            audio.boom();
+            earnStars(5, true, true);
+            burst(cm.x, cm.y, "#ffd166", 28, 250);
+            addText(cm.x, cm.y - 20, "КОМЕТА! +5 ★", "#ffd166", true);
+          }
+          run.pickups.push({ id: `pk_${++_gemSeq}`, x: cm.x, y: cm.y, kind: "med", life: 16 });
           run.comet = null;
         }
       }
@@ -3934,9 +4073,15 @@
           }
         }
         if (isBoss) {
-          audio.boom(); cam.shake = 14; run.hitstop = 0.08;
-          earnStars(10, true, true); run.rerolls = Math.min(5, run.rerolls + 1);
-          showToast(`${e.bossDef.name} ПОВЕРЖЕН!`, 2200);
+          const rTs = Date.now();
+          if (run.mode === "coop") {
+            applyCoopReward("boss", { id: e.id || String(rTs), name: e.bossDef.name, x: Math.round(e.x), y: Math.round(e.y) }, rTs);
+            if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_reward", kind: "boss", data: { id: e.id || String(rTs), name: e.bossDef.name, x: Math.round(e.x), y: Math.round(e.y) }, ts: rTs }));
+          } else {
+            audio.boom(); cam.shake = 14; run.hitstop = 0.08;
+            earnStars(10, true, true); run.rerolls = Math.min(5, run.rerolls + 1);
+            showToast(`${e.bossDef.name} ПОВЕРЖЕН!`, 2200);
+          }
           for (let i = 0; i < 8; i++) {
             const a = (i / 8) * Math.PI * 2;
             run.gems.push({ x: e.x + Math.cos(a) * 26, y: e.y + Math.sin(a) * 26, val: 14 + run.wave * 2, kind: i % 2 === 0 ? "star" : "xp", big: i % 2 !== 0 });
@@ -4294,6 +4439,9 @@
                 type: "coop_world",
                 wave: run.wave,
                 time: Math.floor(run.time * 10) / 10,
+                kills: run.kills,
+                combo: run.combo,
+                comboTimer: Math.round(run.comboTimer * 10) / 10,
                 enemies: [..._bosses, ..._others].map(e => ({
                   id: e.id || "", t: e.type, x: Math.round(e.x), y: Math.round(e.y),
                   hp: Math.round(e.hp), m: Math.round(e.maxHp || e.hp), r: e.r,
@@ -4479,7 +4627,14 @@
             }
             if (someoneIn && !isCoopClient) {
               b.progress += dt / 3.5;
-              if (b.progress >= 1) { audio.pickup(); earnStars(5, true, true); run.overdriveTimer = Math.max(run.overdriveTimer, 7); grantXp(Math.round(p.xpNeed * 0.4)); burst(b.x, b.y, "#ffd166", 24, 210); run.beacon = null; }
+              if (b.progress >= 1) {
+                const bx = Math.round(b.x), by = Math.round(b.y), bts = Date.now();
+                applyBeaconReward(bx, by, bts);
+                if (run.mode === "coop") {
+                  if (fbRtdb && activeRoomId) fbRtdb.ref("rooms").child(activeRoomId).child("deadPlayers").remove().catch(() => {});
+                  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_beacon_done", bx, by, ts: bts }));
+                }
+              }
             }
             if (run.beacon && b.life <= 0) run.beacon = null;
           }
@@ -4710,11 +4865,16 @@
               if (Math.hypot(bot.x - b.x, bot.y - b.y) < bot.r + b.r) {
                 b.hitIds.add(bot);
                 const d = Math.round(b.dmg * p.dmgMult);
-                bot.hp -= d; addText(bot.x, bot.y - 18, `-${d}`, "#ffd166");
-                if (bot.hp <= 0) {
-                  bot.respawn = run.isBR ? 999999 : 3.0; run.kills++; earnStars(2, false, false);
-                  burst(bot.x, bot.y, bot.color, 20, 200);
-                  showToast(`Ты выбил ${bot.name}! +2 ★`, 1300);
+                addText(bot.x, bot.y - 18, `-${d}`, "#ffd166");
+                if (!isRoomHost() && ws && ws.readyState === 1) {
+                  ws.send(JSON.stringify({ type: "ffa_bot_dmg", bid: bot.id, dmg: d, fromId: getMyPlayerKey(), fromName: auth.username || "Игрок" }));
+                } else {
+                  bot.hp -= d;
+                  if (bot.hp <= 0) {
+                    bot.respawn = run.isBR ? 999999 : 3.0; run.kills++; earnStars(2, false, false);
+                    burst(bot.x, bot.y, bot.color, 20, 200);
+                    showToast(`Ты выбил ${bot.name}! +2 ★`, 1300);
+                  }
                 }
                 remove = true; break;
               }
@@ -4788,7 +4948,6 @@
             for (const e of run.enemies) {
               if (Math.hypot(e.x - nb.x, e.y - nb.y) < e.r + nb.r) {
                 if (isRoomHost()) damageEnemy(e, nb.dmg || 14);
-                else if (ws && ws.readyState === 1 && e.id) ws.send(JSON.stringify({ type: "coop_dmg", eid: e.id, dmg: nb.dmg || 14 }));
                 drop = true; break;
               }
             }
