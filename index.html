@@ -492,6 +492,15 @@
       background: rgba(179, 136, 255, 0.16); border: 1px solid rgba(179, 136, 255, 0.5);
       color: #e9d5ff; font-weight: 800;
     }
+    .pause-info {
+      text-align: left; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px;
+      background: rgba(8, 14, 28, 0.85); border: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex; flex-direction: column; gap: 7px; font-size: 12px; line-height: 1.35;
+    }
+    .pause-info-row { display: flex; flex-direction: column; gap: 2px; }
+    .pause-info-k { font-size: 10.5px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--muted); }
+    .pause-plus { color: #4ade80; font-weight: 700; }
+    .pause-minus { color: #fb7185; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -699,6 +708,7 @@
     <div class="modal" style="width:min(400px,100%)">
       <h1 class="title" style="font-size:28px">ПАУЗА</h1>
       <p class="subtitle" id="pauseStats">Волна 1 · 00:00</p>
+      <div class="pause-info" id="pauseRunInfo" style="display:none"></div>
       <button class="primary-btn" id="resumeBtn">Продолжить</button>
       <div class="row-btns">
         <button class="secondary-btn" id="restartFromPauseBtn">Заново</button>
@@ -938,12 +948,12 @@
         { id: "demolisher", name: "Подрывник", icon: "💣", ultName: "Авто-сброс", desc: "+22% магнита. Каждые 11с авто-сброс 2 грави-мин (Ур.15: 3 мега-мины)." }
       ];
       const ANOMALIES = [
-        { id: "none", name: "Нет", mult: 1.0, badge: "×1.0 ★", desc: "Классический забег без штрафов." },
-        { id: "random", name: "Случайная", mult: 1.05, badge: "🎲 +5% ★", desc: "Случайная аномалия на старте (+5% к её награде ★)." },
-        { id: "overheat", name: "Перегрев", mult: 1.25, badge: "+25% ★", desc: "Перезарядка и авто-умения −18% кд, но −15% макс. HP." },
-        { id: "glass", name: "Стекло", mult: 1.35, badge: "+35% ★", desc: "+30% урона, но входящий урон по тебе +25%." },
-        { id: "hyper", name: "Гипер", mult: 1.2, badge: "+20% ★", desc: "+18% скорости и рывок быстрее на 20%, криты ×1.65." },
-        { id: "greed", name: "Жадность", mult: 1.4, badge: "+40% ★", desc: "+30% магнита и +2 ★ за контракт, но регенерация −35%." }
+        { id: "none", name: "Нет", mult: 1.0, badge: "×1.0 ★", plus: "Без модификаторов", minus: "Без штрафов", desc: "Классический забег без штрафов." },
+        { id: "random", name: "Случайная", mult: 1.05, badge: "🎲 +5% ★", plus: "Случайный эффект", minus: "Непредсказуемо", desc: "Случайная аномалия на старте (+5% к её награде ★)." },
+        { id: "overheat", name: "Перегрев", mult: 1.25, badge: "+25% ★", plus: "−18% кд оружия и авто-умений, +25% ★", minus: "−15% макс. HP", desc: "Перезарядка и авто-умения −18% кд, но −15% макс. HP." },
+        { id: "glass", name: "Стекло", mult: 1.35, badge: "+35% ★", plus: "+30% урона, +35% ★", minus: "+25% входящего урона", desc: "+30% урона, но входящий урон по тебе +25%." },
+        { id: "hyper", name: "Гипер", mult: 1.2, badge: "+20% ★", plus: "+18% скорости, −20% кд рывка, +20% ★", minus: "Криты ×1.65 вместо ×2", desc: "+18% скорости и рывок быстрее на 20%, криты ×1.65." },
+        { id: "greed", name: "Жадность", mult: 1.4, badge: "+40% ★", plus: "+30% магнита, +2 ★ за контракт, +40% ★", minus: "−35% регенерации HP", desc: "+30% магнита и +2 ★ за контракт, но регенерация −35%." }
       ];
       const ENV_ZONE_DEFS = {
         speed: { label: "⚡ Разлом скорости", short: "+28% скор.", color: "#38bdf8", fill: "rgba(56,189,248,0.12)", stroke: "rgba(56,189,248,0.55)" },
@@ -1938,6 +1948,7 @@
             const rstBtn = document.getElementById("restartFromPauseBtn");
             if (rstBtn) rstBtn.style.display = "none";
             document.getElementById("pauseStats").textContent = `Пауза · поставил ${msg.by || "Игрок"}`;
+            updatePauseRunInfo();
             pauseOverlay.classList.remove("hidden");
           } else if (!msg.paused && state === "pause") {
             pauseOverlay.classList.add("hidden");
@@ -2933,6 +2944,7 @@
               const rstBtn = document.getElementById("restartFromPauseBtn");
               if (rstBtn) rstBtn.style.display = "none";
               document.getElementById("pauseStats").textContent = `Пауза · поставил ${r.pausedBy || "Игрок"}`;
+              updatePauseRunInfo();
               pauseOverlay.classList.remove("hidden");
             } else if (!r.paused && state === "pause") {
               pauseOverlay.classList.add("hidden");
@@ -3182,6 +3194,7 @@
               if (payload.paused && state === "playing") {
                 state = "pause";
                 document.getElementById("pauseStats").textContent = `Пауза · поставил ${payload.by || "Игрок"}`;
+                updatePauseRunInfo();
                 pauseOverlay.classList.remove("hidden");
               } else if (!payload.paused && state === "pause") {
                 pauseOverlay.classList.add("hidden");
@@ -3646,7 +3659,43 @@
         newRun();
         state = "playing";
         lastTs = performance.now();
-        showToast(`${run.diff.name} · Волна 1!`);
+        const _swStart = WEAPON_DEFS[Object.keys(run.player.weapons)[0]];
+        const _anStart = run.anomaly && run.anomaly.id !== "none" ? ` · 🎲 ${run.anomaly.name}` : "";
+        showToast(`${run.diff.name} · ${_swStart ? _swStart.icon + " " + _swStart.name : "Волна 1"}${_anStart} · класс на Ур.3`, 3400);
+      }
+
+      function updatePauseRunInfo() {
+        const box = document.getElementById("pauseRunInfo");
+        if (!box) return;
+        if (!run || run.mode === "ffa") { box.style.display = "none"; return; }
+        const an = run.anomaly || ANOMALIES[0];
+        const clsHtml = (run.classChosen && run.arch)
+          ? `<strong>${run.arch.icon} ${run.arch.name}</strong> — <span style="color:var(--muted)">${run.arch.desc}</span>`
+          : `<span style="color:var(--cyan)">Откроется на Ур. 3 (сейчас Ур. ${run.player.lvl})</span>`;
+        const syns = getActiveSynergies();
+        const synHtml = syns.length
+          ? syns.map(s => `${s.icon} ${s.name}`).join(" · ")
+          : `<span style="color:var(--muted)">Пока нет (нужно 2 пушки Ур.3+)</span>`;
+        box.innerHTML = `
+          <div class="pause-info-row">
+            <span class="pause-info-k">🎲 Аномалия забега</span>
+            <div><strong>${an.name}</strong> <span style="color:var(--gold);font-weight:800">(${an.badge || "×1.0 ★"})</span></div>
+            <div class="pause-plus">+ ${an.plus || an.desc}</div>
+            <div class="pause-minus">− ${an.minus || "—"}</div>
+          </div>
+          <div class="pause-info-row">
+            <span class="pause-info-k">Класс</span>
+            <div>${clsHtml}</div>
+          </div>
+          <div class="pause-info-row">
+            <span class="pause-info-k">Синергии</span>
+            <div>${synHtml}</div>
+          </div>
+          <div class="pause-info-row">
+            <span class="pause-info-k">Контракты</span>
+            <div>Выполнено: <strong>${run.contractsDone || 0}</strong></div>
+          </div>`;
+        box.style.display = "flex";
       }
 
       function togglePause() {
@@ -3664,6 +3713,7 @@
             : `${run.diff.name} · ☠ ${run.kills} · ★ ${run.starsEarned}`;
           const rstBtn = document.getElementById("restartFromPauseBtn");
           if (rstBtn) rstBtn.style.display = run.mode !== "solo" ? "none" : "block";
+          updatePauseRunInfo();
           pauseOverlay.classList.remove("hidden");
           if (online) ws.send(JSON.stringify({ type: "pause", paused: true, by: auth.username || "Гость" }));
         } else if (state === "pause") {
