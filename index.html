@@ -636,9 +636,7 @@
         <div class="diff-grid" id="diffGrid"></div>
         <div class="diff-desc" id="diffDesc"></div>
         <div class="section-label" style="margin-top:6px;color:var(--cyan)">🎲 Старт со случайным оружием · выбор класса на Ур. 3</div>
-        <div class="section-label" style="margin-top:4px">Аномалия забега (риск / награда)</div>
-        <div class="anom-grid" id="anomGrid"></div>
-        <div class="anom-desc" id="anomDesc"></div>
+        <div class="section-label" style="margin-top:4px;color:var(--gold)">🎲 Случайная аномалия каждый забег</div>
       </div>
 
       <button class="primary-btn" id="startBtn">В БОЙ</button>
@@ -805,8 +803,6 @@
       const synergyRow = document.getElementById("synergyRow");
       const archGrid = document.getElementById("archGrid");
       const archDescEl = document.getElementById("archDesc");
-      const anomGrid = document.getElementById("anomGrid");
-      const anomDescEl = document.getElementById("anomDesc");
       const modeChip = document.getElementById("modeChip");
       const waveChip = document.getElementById("waveChip");
       const timeChip = document.getElementById("timeChip");
@@ -1638,6 +1634,27 @@
           addText(rx, ry - 20, "КОМЕТА! +5 ★", "#ffd166", true);
         }
       }
+      function applySharedAnomaly(anomId) {
+        if (!run || run.mode !== "coop" || run._anomSynced) return;
+        const found = ANOMALIES.find(a => a.id === anomId && a.id !== "random") || ANOMALIES[0];
+        run.anomaly = { ...found };
+        run._anomSynced = true;
+        const p = run.player;
+        if (found.id === "overheat") {
+          p.maxHp = Math.max(55, Math.round(p.maxHp * 0.85));
+          p.hp = Math.min(p.hp, p.maxHp);
+          p.haste *= 0.82;
+          p.ultMaxCd = 8.2;
+        } else if (found.id === "glass") {
+          p.dmgMult *= 1.3;
+        } else if (found.id === "hyper") {
+          p.speed *= 1.18;
+          p.dashMaxCd = Math.max(1.1, p.dashMaxCd * 0.8);
+        } else if (found.id === "greed") {
+          p.magnet *= 1.3;
+        }
+        if (found.id !== "none") showToast(`Аномалия команды: ${found.name} (${found.badge})`, 2600);
+      }
       function applyCoopWorldSnapshot(w) {
         if (!run || run.mode !== "coop" || isRoomHost() || !w) return;
         const ts = w.ts || 0;
@@ -1648,6 +1665,7 @@
         if (typeof w.kills === "number" && w.kills > run.kills) run.kills = w.kills;
         if (typeof w.combo === "number") run.combo = w.combo;
         if (typeof w.comboTimer === "number") run.comboTimer = w.comboTimer;
+        if (typeof w.anom === "string" && !run._anomSynced) applySharedAnomaly(w.anom);
         if (Array.isArray(w.props)) {
           const nowP = Date.now();
           run.props = w.props.filter(pr => {
@@ -3410,24 +3428,6 @@
         archDescEl.textContent = cur.desc;
       }
 
-      function renderAnomalySelector() {
-        if (!anomGrid || !anomDescEl) return;
-        anomGrid.innerHTML = "";
-        const cur = getAnomaly();
-        ANOMALIES.forEach(an => {
-          const btn = document.createElement("button");
-          btn.className = "anom-btn" + (an.id === selectedAnomaly ? " active" : "");
-          btn.innerHTML = `<span>${an.name}</span><span class="am">${an.badge}</span>`;
-          btn.addEventListener("click", () => {
-            selectedAnomaly = an.id;
-            try { localStorage.setItem(ANOM_KEY, an.id); } catch (_) {}
-            renderAnomalySelector();
-          });
-          anomGrid.appendChild(btn);
-        });
-        anomDescEl.textContent = cur.desc;
-      }
-
       function updateModeUI() {
         document.querySelectorAll(".mode-card").forEach(el => {
           el.classList.toggle("active", el.dataset.mode === selectedMode);
@@ -3461,7 +3461,6 @@
         }
         muteBtn.textContent = save.muted ? "🔇" : "🔊";
         renderDifficultySelector();
-        renderAnomalySelector();
         updateModeUI();
       }
 
@@ -3498,12 +3497,12 @@
         const isFairPvp = mode === "ffa" && fairPlay;
         const isBR = mode === "ffa" && pvpFormat === "br";
         const arch = null;
-        let anomaly = (mode !== "ffa") ? getAnomaly() : ANOMALIES[0];
+        let anomaly = ANOMALIES[0];
         let _anomWasRandom = false;
-        if (mode !== "ffa" && anomaly.id === "random") {
+        if (mode === "solo" || (mode === "coop" && isRoomHost())) {
           const _poolA = ANOMALIES.filter(a => a.id !== "none" && a.id !== "random");
           const _pickedA = _poolA[Math.floor(Math.random() * _poolA.length)] || ANOMALIES[0];
-          anomaly = { ..._pickedA, mult: Math.round((_pickedA.mult + 0.05) * 100) / 100, fromRandom: true };
+          anomaly = { ..._pickedA };
           _anomWasRandom = true;
         }
         let maxHp = isFairPvp ? 120 : (95 + save.meta.hp * 15);
@@ -3530,7 +3529,7 @@
           bossCount: 0, mirrorSpawned: false, nextBossAt: diff.bossEvery, nextEventAt: 28,
           activeEvent: null, spawnTimer: 0.35, hitstop: 0, rerolls: 2,
           combo: 0, comboTimer: 0, comboMilestone: 0, overdriveTimer: 0, pendingLevels: 0,
-          arch, anomaly, classChosen: false, classPickActive: false, contractsDone: 0, contract: null, envZones: [], envTimer: 5, activeEnv: null,
+          arch, anomaly, _anomSynced: (mode !== "coop" || isRoomHost()), classChosen: false, classPickActive: false, contractsDone: 0, contract: null, envZones: [], envTimer: 5, activeEnv: null,
           beacon: null, saveTimer: 0, arenaRadius: 560, spectating: false, specTargetId: "",
           player: {
             x: 0, y: 0, vx: 0, vy: 0, r: 13,
@@ -5038,6 +5037,7 @@
                 kills: run.kills,
                 combo: run.combo,
                 comboTimer: Math.round(run.comboTimer * 10) / 10,
+                anom: run.anomaly ? run.anomaly.id : "none",
                 enemies: [..._bosses, ..._others].map(e => ({
                   id: e.id || "", t: e.type, x: Math.round(e.x), y: Math.round(e.y),
                   hp: Math.round(e.hp), m: Math.round(e.maxHp || e.hp), r: e.r,
