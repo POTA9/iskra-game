@@ -942,10 +942,10 @@
       };
 
       const ARCHETYPES = [
-        { id: "assault", name: "Штурмовик", icon: "⚡", ultName: "Авто-шквал", desc: "+12% перезарядки. Каждые 10с авто-кольцо из 12 зарядов (Ур.15: 20)." },
-        { id: "vortex", name: "Вихрь", icon: "🌀", ultName: "Авто-буря", desc: "+12% скорости. Каждые 10с авто-разгон клинков на 3с (Ур.15: +волна)." },
-        { id: "sniper", name: "Снайпер", icon: "🔦", ultName: "Авто-луч", desc: "+12% крита, +10% урона. Каждый 6-й крит бьёт мега-лучом (Ур.15: двойной)." },
-        { id: "demolisher", name: "Подрывник", icon: "💣", ultName: "Авто-сброс", desc: "+22% магнита. Каждые 11с авто-сброс 2 грави-мин (Ур.15: 3 мега-мины)." }
+        { id: "assault", weaponId: "pulse", name: "Штурмовик", icon: "⚡", ultName: "Авто-шквал", desc: "+12% перезарядки. Каждые 10с авто-кольцо из 12 зарядов (Ур.15: 20)." },
+        { id: "vortex", weaponId: "orbit", name: "Вихрь", icon: "🌀", ultName: "Авто-буря", desc: "+12% скорости. Каждые 10с авто-разгон клинков на 3с (Ур.15: +волна)." },
+        { id: "sniper", weaponId: "rail", name: "Снайпер", icon: "🔦", ultName: "Авто-луч", desc: "+12% крита, +10% урона. Каждый 6-й крит бьёт мега-лучом (Ур.15: двойной)." },
+        { id: "demolisher", weaponId: "mine", name: "Подрывник", icon: "💣", ultName: "Авто-сброс", desc: "+22% магнита. Каждые 11с авто-сброс 2 грави-мин (Ур.15: 3 мега-мины)." }
       ];
       const ANOMALIES = [
         { id: "none", name: "Нет", mult: 1.0, badge: "×1.0 ★", plus: "Без модификаторов", minus: "Без штрафов", desc: "Классический забег без штрафов." },
@@ -981,19 +981,34 @@
         return ARCHETYPES.find(a => a.id === selectedArchetype) || ARCHETYPES[0];
       }
 
-      const SYNERGIES = [
-        { id: "storm_plasma", req: ["pulse", "chain"], minLv: 3, icon: "💠⚡", name: "Плазмо-шторм", desc: "+25% урон импульса и искры-молнии." },
-        { id: "blaze_vortex", req: ["orbit", "trail"], minLv: 3, icon: "🌀🔥", name: "Огненный вихрь", desc: "+30% скорость и +25% урон клинков." },
-        { id: "singularity_rail", req: ["mine", "rail"], minLv: 3, icon: "💣🔦", name: "Сингулярность", desc: "+35% урон мин и сильнее грави-стяжка." }
-      ];
-      function hasSynergy(synId) {
-        if (!run || !run.player || !run.player.weapons) return false;
-        const s = SYNERGIES.find(x => x.id === synId);
-        if (!s) return false;
-        return s.req.every(wid => (run.player.weapons[wid] || 0) >= s.minLv);
+      const SYN_SHORT = {
+        pulse: "Плазма", orbit: "Вихрь", chain: "Молния",
+        rail: "Рельса", mine: "Мина", trail: "Огонь"
+      };
+      function getSynergyPairs() {
+        if (!run || !Array.isArray(run.lv3Order)) return [];
+        const ord = run.lv3Order;
+        const pairs = [];
+        for (let i = 0; i + 1 < ord.length && pairs.length < 2; i += 2) {
+          pairs.push([ord[i], ord[i + 1]]);
+        }
+        return pairs;
+      }
+      function hasWeaponSynergy(wid) {
+        return getSynergyPairs().some(pr => pr[0] === wid || pr[1] === wid);
       }
       function getActiveSynergies() {
-        return SYNERGIES.filter(s => hasSynergy(s.id));
+        return getSynergyPairs().map(([a, b], idx) => {
+          const wa = WEAPON_DEFS[a], wb = WEAPON_DEFS[b];
+          const na = SYN_SHORT[a] || a, nb = SYN_SHORT[b] || b;
+          return {
+            id: `${a}_${b}`,
+            pair: [a, b],
+            icon: `${wa ? wa.icon : ""}${wb ? wb.icon : ""}`,
+            name: `${na}-${nb}`,
+            desc: `Синергия №${idx + 1}: усилены ${na} и ${nb}.`
+          };
+        });
       }
 
       function createContract(doneCount = 0) {
@@ -3547,7 +3562,7 @@
           bossCount: 0, mirrorSpawned: false, nextBossAt: diff.bossEvery, nextEventAt: 28,
           activeEvent: null, spawnTimer: 0.35, hitstop: 0, rerolls: 2,
           combo: 0, comboTimer: 0, comboMilestone: 0, overdriveTimer: 0, pendingLevels: 0,
-          arch, anomaly, _anomSynced: (mode !== "coop" || isRoomHost()), classChosen: false, classPickActive: false, contractsDone: 0, contract: null, envZones: [], envTimer: 5, activeEnv: null,
+          arch, anomaly, _anomSynced: (mode !== "coop" || isRoomHost()), lv3Order: [], classChosen: false, classPickActive: false, contractsDone: 0, contract: null, envZones: [], envTimer: 5, activeEnv: null,
           beacon: null, saveTimer: 0, arenaRadius: 560, spectating: false, specTargetId: "",
           player: {
             x: 0, y: 0, vx: 0, vy: 0, r: 13,
@@ -4088,10 +4103,16 @@
           upgradeCards.classList.add("class-mode");
           if (titleEl) titleEl.textContent = "ВЫБОР КЛАССА!";
           if (subEl) subEl.textContent = "Выбери класс на весь забег — всё работает автоматически (1–4 или клик)";
-          currentChoices = ARCHETYPES.map(a => ({
-            kind: "class", id: a.id, icon: a.icon, title: a.name, desc: a.desc,
-            lvlText: `Авто: ${a.ultName}`, rarity: "evo"
-          }));
+          const _wSlots = Object.keys(run.player.weapons || {}).length;
+          currentChoices = ARCHETYPES.map(a => {
+            const _wd = a.weaponId ? WEAPON_DEFS[a.weaponId] : null;
+            const _grantW = _wd && !(run.player.weapons[a.weaponId] > 0) && _wSlots < MAX_WEAPON_SLOTS;
+            const _desc = _grantW ? `${a.desc} Выдаст ${_wd.icon} ${_wd.name} (Ур.1).` : a.desc;
+            return {
+              kind: "class", id: a.id, icon: a.icon, title: a.name, desc: _desc,
+              lvlText: `Авто: ${a.ultName}`, rarity: "evo"
+            };
+          });
           upgradeCards.innerHTML = "";
           currentChoices.forEach((c, idx) => {
             const btn = document.createElement("button");
@@ -4158,15 +4179,36 @@
           if (picked.id === "vortex") p.speed *= 1.12;
           if (picked.id === "sniper") { p.critChance = Math.min(0.85, p.critChance + 0.12); p.dmgMult += 0.1; }
           if (picked.id === "demolisher") p.magnet *= 1.22;
+          let _grantedText = "";
+          if (picked.weaponId && !(p.weapons[picked.weaponId] > 0) && Object.keys(p.weapons).length < MAX_WEAPON_SLOTS) {
+            p.weapons[picked.weaponId] = 1;
+            const _wd = WEAPON_DEFS[picked.weaponId];
+            if (_wd) _grantedText = ` · +${_wd.icon} ${_wd.name} Ур.1`;
+          }
           p.ultCd = 3.0;
           p.sniperCritCount = 0;
           burst(p.x, p.y, "#ffd166", 26, 220);
-          showToast(`Класс выбран: ${picked.icon} ${picked.name} (${picked.ultName})`, 2400);
+          showToast(`Класс выбран: ${picked.icon} ${picked.name} (${picked.ultName})${_grantedText}`, 2800);
           renderWeaponsHUD(); updateHUD(); audio.level();
           renderLevelUpCards();
           return;
         }
-        if (c.kind === "weapon") { p.weapons[c.id] = (p.weapons[c.id] || 0) + 1; }
+        if (c.kind === "weapon") {
+          p.weapons[c.id] = (p.weapons[c.id] || 0) + 1;
+          if (run.mode !== "ffa" && p.weapons[c.id] >= 3) {
+            if (!Array.isArray(run.lv3Order)) run.lv3Order = [];
+            if (!run.lv3Order.includes(c.id)) {
+              run.lv3Order.push(c.id);
+              const _idx = run.lv3Order.length;
+              if (_idx === 2 || _idx === 4) {
+                const _a = run.lv3Order[_idx - 2], _b = run.lv3Order[_idx - 1];
+                const _na = SYN_SHORT[_a] || _a, _nb = SYN_SHORT[_b] || _b;
+                showToast(`✨ СИНЕРГИЯ №${_idx / 2}: ${_na}-${_nb}!`, 2400);
+                burst(p.x, p.y, "#ffd166", 20, 190);
+              }
+            }
+          }
+        }
         else if (c.kind === "passive") {
           p.passives[c.id] = (p.passives[c.id] || 0) + 1;
           if (c.id === "dmg") p.dmgMult += 0.17;
@@ -5453,14 +5495,14 @@
               for (let i = 0; i < cnt; i++) {
                 const a = ba + (cnt === 1 ? 0 : (i - (cnt - 1) / 2) * 0.13);
                 const vx = Math.cos(a) * 590, vy = Math.sin(a) * 590;
-                const pDmg = Math.round((18 + lv * 7) * (hasSynergy("storm_plasma") ? 1.25 : 1));
+                const pDmg = Math.round((18 + lv * 7) * (hasWeaponSynergy("pulse") ? 1.2 : 1));
                 run.bullets.push({ x: p.x, y: p.y, vx, vy, r: 5, dmg: pDmg, pierce: lv >= 5 ? 3 : lv >= 4 ? 2 : 1, life: 1.2, hitIds: new Set() });
                 _volley.push({ vx: Math.round(vx), vy: Math.round(vy) });
               }
               if (ws && ws.readyState === 1 && _volley.length) {
                 ws.send(JSON.stringify({ type: "shoot", x: p.x, y: p.y, vx: _volley[0].vx, vy: _volley[0].vy, shots: _volley, dmg: Math.round((18 + lv * 7) * p.dmgMult * 0.65), color: getSkin().glow }));
               }
-              if (hasSynergy("storm_plasma") && Math.random() < 0.22 && t && t.hp !== undefined) {
+              if (hasWeaponSynergy("pulse") && Math.random() < 0.2 && t && t.hp !== undefined) {
                 run.beams.push({ x1: p.x, y1: p.y, x2: t.x, y2: t.y, color: "#72efdd", width: 2.5, life: 0.12 });
                 if (t === run.comet) damageComet(14 + lv * 4);
                 else if (t.kind === "crystal") damageCrystal(t, 14 + lv * 4);
@@ -5478,7 +5520,7 @@
           const vortexUlt = run.arch && run.arch.id === "vortex" && p.ultActive > 0;
           const rad = (66 + lv * 9) * (vortexUlt ? 1.75 : 1);
           const blockR = (16 + lv * 1.5) * (vortexUlt ? 1.45 : 1);
-          const blazeSyn = hasSynergy("blaze_vortex");
+          const blazeSyn = hasWeaponSynergy("orbit");
           p.orbitAngle += dt * (3.2 + lv * 0.55) * (blazeSyn ? 1.3 : 1) * (vortexUlt ? 2.1 : 1);
           for (let i = 0; i < count; i++) {
             const a = p.orbitAngle + (i / count) * Math.PI * 2, ox = p.x + Math.cos(a) * rad, oy = p.y + Math.sin(a) * rad;
@@ -5504,13 +5546,15 @@
             let cur = nearestEnemy(p.x, p.y, 450, true);
             if (cur && cur.hp !== undefined) {
               const hit = new Set(); let px0 = p.x, py0 = p.y;
-              for (let j = 0; j < (lv >= 5 ? 9 : 2 + lv) && cur; j++) {
+              const _chainSyn = hasWeaponSynergy("chain");
+              const _chainDmg = Math.round((20 + lv * 9) * (_chainSyn ? 1.2 : 1));
+              for (let j = 0; j < ((lv >= 5 ? 9 : 2 + lv) + (_chainSyn ? 1 : 0)) && cur; j++) {
                 hit.add(cur); run.beams.push({ x1: px0, y1: py0, x2: cur.x, y2: cur.y, color: "#72efdd", width: 3, life: 0.16 });
                 if (run.mode === "coop" && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_fx", kind: "beam", x1: Math.round(px0), y1: Math.round(py0), x2: Math.round(cur.x), y2: Math.round(cur.y), color: "#72efdd", width: 3, life: 0.16 }));
                 px0 = cur.x; py0 = cur.y;
-                if (cur === run.comet) damageComet(20 + lv * 9);
-                else if (cur.kind === "crystal") damageCrystal(cur, 20 + lv * 9);
-                else damageEnemy(cur, 20 + lv * 9, 0, 0, true);
+                if (cur === run.comet) damageComet(_chainDmg);
+                else if (cur.kind === "crystal") damageCrystal(cur, _chainDmg);
+                else damageEnemy(cur, _chainDmg, 0, 0, true);
                 let next = null, nd = 220 * 220;
                 for (const e of run.enemies) { if (hit.has(e) || e.hp <= 0) continue; const d = (e.x - px0) ** 2 + (e.y - py0) ** 2; if (d < nd) { nd = d; next = e; } }
                 if (run.comet && !hit.has(run.comet) && run.comet.hp > 0) { const d = (run.comet.x - px0) ** 2 + (run.comet.y - py0) ** 2; if (d < nd) { nd = d; next = run.comet; } }
@@ -5528,17 +5572,20 @@
             if (t) {
               const ba = Math.atan2(t.y - p.y, t.x - p.x);
               for (const a of lv >= 5 ? [ba, ba + Math.PI] : [ba]) {
+                const _railSyn = hasWeaponSynergy("rail");
+                const _railDmg = Math.round((46 + lv * 20) * (_railSyn ? 1.22 : 1));
+                const _railW = 7 + lv * 2 + (_railSyn ? 4 : 0);
                 const _rx2 = p.x + Math.cos(a) * 620, _ry2 = p.y + Math.sin(a) * 620;
-                run.beams.push({ x1: p.x, y1: p.y, x2: _rx2, y2: _ry2, color: "#ff9f1c", width: 7 + lv * 2, life: 0.22 });
-                if (run.mode === "coop" && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_fx", kind: "beam", x1: Math.round(p.x), y1: Math.round(p.y), x2: Math.round(_rx2), y2: Math.round(_ry2), color: "#ff9f1c", width: 7 + lv * 2, life: 0.22 }));
+                run.beams.push({ x1: p.x, y1: p.y, x2: _rx2, y2: _ry2, color: "#ff9f1c", width: _railW, life: 0.22 });
+                if (run.mode === "coop" && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_fx", kind: "beam", x1: Math.round(p.x), y1: Math.round(p.y), x2: Math.round(_rx2), y2: Math.round(_ry2), color: "#ff9f1c", width: _railW, life: 0.22 }));
                 const dx = Math.cos(a), dy = Math.sin(a);
-                for (const e of run.enemies) { const vx = e.x - p.x, vy = e.y - p.y, proj = vx * dx + vy * dy; if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= e.r + 14 + lv * 2) damageEnemy(e, 46 + lv * 20, 0, 0, true); }
-                if (run.comet) { const vx = run.comet.x - p.x, vy = run.comet.y - p.y, proj = vx * dx + vy * dy; if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= run.comet.r + 14 + lv * 2) damageComet(46 + lv * 20); }
+                for (const e of run.enemies) { const vx = e.x - p.x, vy = e.y - p.y, proj = vx * dx + vy * dy; if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= e.r + 14 + lv * 2 + (_railSyn ? 3 : 0)) damageEnemy(e, _railDmg, 0, 0, true); }
+                if (run.comet) { const vx = run.comet.x - p.x, vy = run.comet.y - p.y, proj = vx * dx + vy * dy; if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= run.comet.r + 14 + lv * 2 + (_railSyn ? 3 : 0)) damageComet(_railDmg); }
                 for (let pi = run.props.length - 1; pi >= 0; pi--) {
                   const pr = run.props[pi];
                   if (pr.kind !== "crystal") continue;
                   const vx = pr.x - p.x, vy = pr.y - p.y, proj = vx * dx + vy * dy;
-                  if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= pr.r + 14 + lv * 2) damageCrystal(pr, 46 + lv * 20);
+                  if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= pr.r + 14 + lv * 2 + (_railSyn ? 3 : 0)) damageCrystal(pr, _railDmg);
                 }
               }
               audio.dash(); p.cd.rail = Math.max(0.85, 2.3 * Math.pow(0.9, lv - 1)) * effHaste;
@@ -5594,8 +5641,9 @@
         if (p.weapons.trail) {
           const lv = p.weapons.trail; p.cd.trail -= dt;
           if (p.cd.trail <= 0 && Math.hypot(p.vx, p.vy) > 35) {
-            const _pr = 22 + lv * 5, _pl = 2.0 + lv * 0.3;
-            run.pools.push({ x: p.x, y: p.y, r: _pr, dmg: 11 + lv * 5, life: _pl, tick: 0 });
+            const _trSyn = hasWeaponSynergy("trail");
+            const _pr = Math.round((22 + lv * 5) * (_trSyn ? 1.2 : 1)), _pl = (2.0 + lv * 0.3) * (_trSyn ? 1.2 : 1);
+            run.pools.push({ x: p.x, y: p.y, r: _pr, dmg: Math.round((11 + lv * 5) * (_trSyn ? 1.25 : 1)), life: _pl, tick: 0 });
             if (run.mode === "coop" && ws && ws.readyState === 1 && run.pools.length <= 65) ws.send(JSON.stringify({ type: "coop_fx", kind: "pool", x: Math.round(p.x), y: Math.round(p.y), r: _pr, life: _pl }));
             p.cd.trail = 0.24;
           }
@@ -5836,7 +5884,7 @@
             continue;
           }
           m.fuse -= dt;
-          const singSyn = hasSynergy("singularity_rail");
+          const singSyn = hasWeaponSynergy("mine");
           if (m.pull) {
             const pullStrength = (m.mega ? 195 : 115) * (singSyn ? 1.35 : 1);
             const pullRange = m.r * (m.mega ? 1.45 : 1.2) * (singSyn ? 1.25 : 1);
@@ -5857,10 +5905,10 @@
             if (!m.visualOnly) {
               const mDmg = Math.round(m.dmg * (singSyn ? 1.35 : 1));
               for (const e of run.enemies) if (Math.hypot(e.x - m.x, e.y - m.y) <= m.r + e.r) damageEnemy(e, mDmg);
-              if (run.comet && Math.hypot(run.comet.x - m.x, run.comet.y - m.y) <= m.r + run.comet.r) damageComet(m.dmg);
+              if (run.comet && Math.hypot(run.comet.x - m.x, run.comet.y - m.y) <= m.r + run.comet.r) damageComet(mDmg);
               for (let pi = run.props.length - 1; pi >= 0; pi--) {
                 const pr = run.props[pi];
-                if (pr.kind === "crystal" && Math.hypot(pr.x - m.x, pr.y - m.y) <= m.r + pr.r) damageCrystal(pr, m.dmg);
+                if (pr.kind === "crystal" && Math.hypot(pr.x - m.x, pr.y - m.y) <= m.r + pr.r) damageCrystal(pr, mDmg);
               }
             }
             run.mines.splice(i, 1);
@@ -5885,7 +5933,15 @@
         }
         for (let i = run.pools.length - 1; i >= 0; i--) {
           const pl = run.pools[i]; pl.life -= dt; pl.tick -= dt;
-          if (!pl.visualOnly && pl.tick <= 0) { pl.tick = 0.35; for (const e of run.enemies) if (Math.hypot(e.x - pl.x, e.y - pl.y) <= pl.r + e.r) damageEnemy(e, pl.dmg); }
+          if (!pl.visualOnly && pl.tick <= 0) {
+            pl.tick = 0.35;
+            for (const e of run.enemies) if (Math.hypot(e.x - pl.x, e.y - pl.y) <= pl.r + e.r) damageEnemy(e, pl.dmg);
+            if (run.comet && Math.hypot(run.comet.x - pl.x, run.comet.y - pl.y) <= pl.r + run.comet.r) damageComet(pl.dmg);
+            for (let pi = run.props.length - 1; pi >= 0; pi--) {
+              const pr = run.props[pi];
+              if (pr.kind === "crystal" && Math.hypot(pr.x - pl.x, pr.y - pl.y) <= pl.r + pr.r) damageCrystal(pr, pl.dmg);
+            }
+          }
           if (pl.life <= 0) run.pools.splice(i, 1);
         }
 
