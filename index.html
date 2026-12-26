@@ -3769,7 +3769,7 @@
           bossCount: 0, mirrorSpawned: false, nextBossAt: diff.bossEvery, nextEventAt: 28,
           activeEvent: null, spawnTimer: 0.35, hitstop: 0, rerolls: 2,
           combo: 0, comboTimer: 0, comboMilestone: 0, overdriveTimer: 0, pendingLevels: 0,
-          arch, anomaly, _anomSynced: (mode !== "coop" || isRoomHost()), lv3Order: [], classChosen: false, classPickActive: false, contractsDone: 0, contract: null, envZones: [], envTimer: 5, activeEnv: null,
+          arch, anomaly, _anomSynced: (mode !== "coop" || isRoomHost()), lv3Order: [], classChosen: false, classPickActive: false, contractsDone: 0, contract: null, envZones: [], envTimer: 5, activeEnv: null, speedBuffTimer: 0,
           beacon: null, saveTimer: 0, arenaRadius: 560, spectating: false, specTargetId: "",
           player: {
             x: 0, y: 0, vx: 0, vy: 0, r: 13,
@@ -4505,10 +4505,17 @@
           }
         }
         if (envPill) {
+          const _sbLeft = (run.mode !== "ffa" && (run.speedBuffTimer || 0) > 0) ? run.speedBuffTimer : 0;
           if (run.mode !== "ffa" && run.activeEnv && ENV_ZONE_DEFS[run.activeEnv]) {
             const ed = ENV_ZONE_DEFS[run.activeEnv];
             envPill.style.display = "inline-flex";
-            envPill.textContent = `${ed.label} (${ed.short})`;
+            envPill.textContent = (run.activeEnv !== "speed" && _sbLeft > 0)
+              ? `${ed.label} (${ed.short}) · ⚡${_sbLeft.toFixed(1)}с`
+              : `${ed.label} (${ed.short})`;
+          } else if (_sbLeft > 0) {
+            const ed = ENV_ZONE_DEFS.speed;
+            envPill.style.display = "inline-flex";
+            envPill.textContent = `${ed.label} (${ed.short} · ${_sbLeft.toFixed(1)}с)`;
           } else {
             envPill.style.display = "none";
           }
@@ -5514,7 +5521,7 @@
           if (run.afterimages.length < 24) run.afterimages.push({ x: p.x, y: p.y, r: p.r, life: 0.24, maxLife: 0.24, color: getSkin().glow });
           if (p.weapons.trail) run.pools.push({ x: p.x, y: p.y, r: 24 + p.weapons.trail * 6, dmg: 14 + p.weapons.trail * 5, life: 2.2, tick: 0 });
         } else {
-          const envSpd = (run.mode !== "ffa" && run.activeEnv === "speed") ? 1.28 : 1;
+          const envSpd = (run.mode !== "ffa" && (run.activeEnv === "speed" || (run.speedBuffTimer || 0) > 0)) ? 1.28 : 1;
           p.vx = ix * p.speed * envSpd; p.vy = iy * p.speed * envSpd;
         }
         p.x += p.vx * dt; p.y += p.vy * dt;
@@ -5582,9 +5589,15 @@
             if (!curEnv && Math.hypot(p.x - ez.x, p.y - ez.y) <= ez.r) curEnv = ez.kind;
           }
           run.activeEnv = curEnv;
-          if (curEnv === "speed" && p.dashCharges < p.dashMaxCharges) {
+          if (curEnv === "speed") {
+            run.speedBuffTimer = 5.0;
+          } else if ((run.speedBuffTimer || 0) > 0) {
+            run.speedBuffTimer = Math.max(0, run.speedBuffTimer - dt);
+          }
+          if ((curEnv === "speed" || (run.speedBuffTimer || 0) > 0) && p.dashCharges < p.dashMaxCharges) {
             p.dashRecharge += dt * 0.4;
-          } else if (curEnv === "heal") {
+          }
+          if (curEnv === "heal") {
             p.hp = Math.min(p.maxHp, p.hp + 2.5 * dt);
           }
           if (run.classChosen && run.arch && run.arch.id !== "sniper") {
