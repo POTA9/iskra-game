@@ -997,16 +997,25 @@
       function hasWeaponSynergy(wid) {
         return getSynergyPairs().some(pr => pr[0] === wid || pr[1] === wid);
       }
+      const SYN_BONUS = {
+        pulse: "+20% урон, 20% шанс искры",
+        orbit: "+30% скор. вращения, +25% урон",
+        chain: "+20% урон, +1 скачок",
+        rail: "+22% урон, +4px ширина луча",
+        mine: "+35% урон, +35% тяга, +25% радиус",
+        trail: "+25% урон, +20% радиус и время"
+      };
       function getActiveSynergies() {
         return getSynergyPairs().map(([a, b], idx) => {
           const wa = WEAPON_DEFS[a], wb = WEAPON_DEFS[b];
           const na = SYN_SHORT[a] || a, nb = SYN_SHORT[b] || b;
+          const ba = SYN_BONUS[a] || "", bb = SYN_BONUS[b] || "";
           return {
             id: `${a}_${b}`,
             pair: [a, b],
             icon: `${wa ? wa.icon : ""}${wb ? wb.icon : ""}`,
             name: `${na}-${nb}`,
-            desc: `Синергия №${idx + 1}: усилены ${na} и ${nb}.`
+            desc: `№${idx + 1}: ${na} (${ba}) + ${nb} (${bb})`
           };
         });
       }
@@ -3694,8 +3703,8 @@
           : `<span style="color:var(--cyan)">Откроется на Ур. 3 (сейчас Ур. ${run.player.lvl})</span>`;
         const syns = getActiveSynergies();
         const synHtml = syns.length
-          ? syns.map(s => `${s.icon} ${s.name}`).join(" · ")
-          : `<span style="color:var(--muted)">Пока нет (нужно 2 пушки Ур.3+)</span>`;
+          ? syns.map(s => `<div style="margin-top:3px"><strong>${s.icon} ${s.name}</strong><div style="color:var(--muted);font-size:11px;line-height:1.35">${s.desc}</div></div>`).join("")
+          : `<span style="color:var(--muted)">Пока нет — 1-я+2-я и 3-я+4-я пушки на Ур.3 дают 2 синергии</span>`;
         box.innerHTML = `
           <div class="pause-info-row">
             <span class="pause-info-k">🎲 Аномалия забега</span>
@@ -4799,7 +4808,7 @@
       }
 
       function enemyBeamHitCheck(x1, y1, x2, y2, halfW, dmg, sourceName) {
-        if (!run || run.spectating || run.player.hp <= 0) return;
+        if (!run || run.spectating || run.player.hp <= 0) return false;
         const p = run.player;
         const vx = x2 - x1, vy = y2 - y1;
         const len2 = vx * vx + vy * vy || 1;
@@ -4807,9 +4816,12 @@
         const cx = x1 + t * vx, cy = y1 + t * vy;
         if (Math.hypot(p.x - cx, p.y - cy) <= halfW + p.r * 0.65) {
           hitPlayer(dmg, sourceName);
+          return true;
         }
+        return false;
       }
-      function fireBossChainLightning(e, dmg, srcLabel) {
+      function fireBossChainLightning(e, dmg, srcLabel, lockedPt) {
+        const MAX_RANGE = 320;
         const targets = [];
         if (run && !run.spectating && run.player && run.player.hp > 0) targets.push({ x: run.player.x, y: run.player.y });
         if (run && run.mode === "coop") {
@@ -4817,32 +4829,43 @@
             if (pr.alive && !pr.spectator && pr.hasState) targets.push({ x: pr.x, y: pr.y });
           }
         }
-        targets.sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y));
-        const primary = targets[0];
-        if (!primary) return;
+        const inRange = targets
+          .filter(t => Math.hypot(t.x - e.x, t.y - e.y) <= MAX_RANGE)
+          .sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y));
+        let primary = lockedPt || inRange[0];
+        if (!primary) return false;
+        // Clamp locked target strictly inside boss dashed circle
+        let ddx = primary.x - e.x, ddy = primary.y - e.y;
+        let len = Math.hypot(ddx, ddy) || 1;
+        if (len > MAX_RANGE) {
+          ddx = (ddx / len) * MAX_RANGE;
+          ddy = (ddy / len) * MAX_RANGE;
+          len = MAX_RANGE;
+          primary = { x: e.x + ddx, y: e.y + ddy };
+        }
         const pts = [{ x: e.x, y: e.y }];
         const segs = 4;
-        const ddx = primary.x - e.x, ddy = primary.y - e.y;
-        const len = Math.hypot(ddx, ddy) || 1;
         const nx = -ddy / len, ny = ddx / len;
         for (let s = 1; s < segs; s++) {
           const t = s / segs;
-          const jitter = (Math.random() - 0.5) * 44;
+          const jitter = (Math.random() - 0.5) * 28;
           pts.push({ x: e.x + ddx * t + nx * jitter, y: e.y + ddy * t + ny * jitter });
         }
         pts.push({ x: primary.x, y: primary.y });
-        if (targets[1] && Math.hypot(targets[1].x - primary.x, targets[1].y - primary.y) < 320) {
-          pts.push({ x: targets[1].x, y: targets[1].y });
-        }
+        // Only jump to a second player if that player is ALSO inside boss dashed circle
+        const second = inRange.find(t => Math.hypot(t.x - primary.x, t.y - primary.y) > 28 && Math.hypot(t.x - primary.x, t.y - primary.y) <= 220);
+        if (second) pts.push({ x: second.x, y: second.y });
+        let hitOnce = false;
         for (let i = 0; i < pts.length - 1; i++) {
           const a = pts[i], b = pts[i + 1];
-          run.beams.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, color: "#fde047", width: 4.5, life: 0.24, maxLife: 0.24, dmg, source: srcLabel });
+          run.beams.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, color: "#fde047", width: 4, life: 0.22, maxLife: 0.22, dmg, source: srcLabel });
           if (run.mode === "coop" && ws && ws.readyState === 1) {
-            ws.send(JSON.stringify({ type: "coop_fx", kind: "beam", x1: Math.round(a.x), y1: Math.round(a.y), x2: Math.round(b.x), y2: Math.round(b.y), color: "#fde047", width: 4.5, life: 0.24 }));
+            ws.send(JSON.stringify({ type: "coop_fx", kind: "beam", x1: Math.round(a.x), y1: Math.round(a.y), x2: Math.round(b.x), y2: Math.round(b.y), color: "#fde047", width: 4, life: 0.22 }));
           }
-          enemyBeamHitCheck(a.x, a.y, b.x, b.y, 12, dmg, srcLabel);
-          if (!run) return;
+          if (!hitOnce && enemyBeamHitCheck(a.x, a.y, b.x, b.y, 9, dmg, srcLabel)) hitOnce = true;
+          if (!run) return true;
         }
+        return true;
       }
 
       function updateBoss(e, dx, dy, dist, dt) {
@@ -4898,10 +4921,30 @@
             run.eBullets.push({ x: bx, y: by, vx: Math.cos(a + Math.PI * 0.35) * 210, vy: Math.sin(a + Math.PI * 0.35) * 210, r: 9, dmg: Math.round(e.dmg * 0.72), life: 1.7, ownerName: `Орбит. клинок: ${e.bossDef.name}` });
           }
         } else if (id === "voltar") {
-          // True zigzag chain lightning leaping between players
-          e.fireCd = 1.25;
-          fireBossChainLightning(e, Math.round(e.dmg * 0.68), `Цепная молния: ${e.bossDef.name}`);
-          if (!run) return;
+          // True zigzag chain lightning: strictly inside 320px ring with telegraph so players can dodge
+          if (e.phase === 0) {
+            const _cands = [];
+            if (run && !run.spectating && run.player && run.player.hp > 0) _cands.push({ x: run.player.x, y: run.player.y });
+            if (run && run.mode === "coop") {
+              for (const pr of peers.values()) if (pr.alive && !pr.spectator && pr.hasState) _cands.push({ x: pr.x, y: pr.y });
+            }
+            const _near = _cands.filter(t => Math.hypot(t.x - e.x, t.y - e.y) <= 320)
+              .sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))[0];
+            if (!_near) { e.fireCd = 0.35; return; }
+            e.phase = 1;
+            e.zapX = _near.x; e.zapY = _near.y;
+            e.fireCd = 0.48;
+            run.beams.push({ x1: e.x, y1: e.y, x2: e.zapX, y2: e.zapY, color: "rgba(253,224,71,0.5)", width: 2.2, life: 0.45, maxLife: 0.45 });
+            if (run.mode === "coop" && ws && ws.readyState === 1) {
+              ws.send(JSON.stringify({ type: "coop_fx", kind: "beam", x1: Math.round(e.x), y1: Math.round(e.y), x2: Math.round(e.zapX), y2: Math.round(e.zapY), color: "rgba(253,224,71,0.5)", width: 2.2, life: 0.45 }));
+            }
+          } else {
+            e.phase = 0;
+            e.fireCd = 1.6;
+            const _pt = (typeof e.zapX === "number" && typeof e.zapY === "number") ? { x: e.zapX, y: e.zapY } : null;
+            fireBossChainLightning(e, Math.round(e.dmg * 0.58), `Цепная молния: ${e.bossDef.name}`, _pt);
+            if (!run) return;
+          }
         } else if (id === "gauss") {
           // True railgun: telegraphed laser lock -> thick piercing beam (no bullets!)
           if (e.phase === 0) {
@@ -4948,7 +4991,7 @@
           } else if (e.phase === 1) {
             for (let k = 0; k < 6; k++) { const a = e.timer * 2.5 + (k / 6) * Math.PI * 2; run.eBullets.push({ x: e.x + Math.cos(a) * 76, y: e.y + Math.sin(a) * 76, vx: Math.cos(a + Math.PI * 0.35) * 215, vy: Math.sin(a + Math.PI * 0.35) * 215, r: 8, dmg: Math.round(e.dmg * 0.68), life: 1.8, ownerName: `Орбит. клинки: ${e.bossDef.name}` }); }
           } else if (e.phase === 2) {
-            fireBossChainLightning(e, Math.round(e.dmg * 0.72), `Цепная молния: ${e.bossDef.name}`);
+            fireBossChainLightning(e, Math.round(e.dmg * 0.6), `Цепная молния: ${e.bossDef.name}`);
             if (!run) return;
           } else if (e.phase === 3) {
             const bx2 = e.x + Math.cos(base) * 760, by2 = e.y + Math.sin(base) * 760;
