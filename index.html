@@ -1563,15 +1563,27 @@
           run._lastPvpEBulletSig = "";
         }
         if (Array.isArray(r.bots)) {
+          const _nowBot = performance.now();
+          const _botDt = Math.max(0.025, Math.min(0.25, (_nowBot - (run._lastBotSnapPerf || _nowBot - 50)) / 1000));
+          run._lastBotSnapPerf = _nowBot;
           const prevMap = new Map(run.bots.map(pb => [pb.id, pb]));
           run.bots = r.bots.map((b, idx) => {
             const bid = b.id || `bot_${idx}`;
             const prev = prevMap.get(bid);
+            let vx = 0, vy = 0;
+            if (prev && typeof prev.tx === "number") {
+              const rvx = (b.x - prev.tx) / _botDt;
+              const rvy = (b.y - prev.ty) / _botDt;
+              if (Math.hypot(rvx, rvy) < 420) {
+                vx = (prev.vx || 0) * 0.45 + rvx * 0.55;
+                vy = (prev.vy || 0) * 0.45 + rvy * 0.55;
+              }
+            }
             return {
               id: bid, name: b.n || "Бот",
               x: prev ? prev.x : b.x, y: prev ? prev.y : b.y,
               tx: b.x, ty: b.y,
-              vx: 0, vy: 0, hp: b.hp, maxHp: b.m || 110, color: b.c || "#58a6ff",
+              vx, vy, hp: b.hp, maxHp: b.m || 110, color: b.c || "#58a6ff",
               kills: b.k || 0, respawn: b.a ? 0 : (run.isBR ? 999999 : 1), fireCd: 99, r: 13
             };
           });
@@ -1676,7 +1688,7 @@
               const rawVx = (e.x - prev.tx) / _snapDt;
               const rawVy = (e.y - prev.ty) / _snapDt;
               const spd = Math.hypot(rawVx, rawVy);
-              if (spd < 480) {
+              if (spd < 420 && _snapDt >= 0.025) {
                 vx = (prev.vx || 0) * 0.45 + rawVx * 0.55;
                 vy = (prev.vy || 0) * 0.45 + rawVy * 0.55;
               }
@@ -1691,7 +1703,7 @@
               bossDef: e.bd || null,
               enraged: !!e.en, elite: !!e.el,
               shield: e.sh || 0, maxShield: e.ms || 0,
-              name: e.n || "", shootCd: 99, fireCd: 99, flash: 0
+              name: e.n || "", shootCd: 99, fireCd: 99, flash: prev ? (prev.flash || 0) : 0
             };
           });
         }
@@ -4986,7 +4998,7 @@
         // WS state sync (20Hz) + lobby heartbeat + Coop host world sync
         if (ws && ws.readyState === 1) {
           wsSendTimer += dt;
-          if (wsSendTimer >= (p2pAllOpen() ? 0.05 : 0.11)) {
+          if (wsSendTimer >= (p2pAllOpen() ? 0.045 : 0.11)) {
             wsSendTimer = 0;
             ws.send(JSON.stringify({ type: "state", x: Math.round(p.x), y: Math.round(p.y), vx: Math.round(p.vx || 0), vy: Math.round(p.vy || 0), hp: run.spectating ? 0 : Math.round(p.hp), maxHp: p.maxHp, kills: run.kills, alive: !run.spectating && p.hp > 0 }));
           }
@@ -4997,7 +5009,7 @@
           }
           if (run.mode === "coop" && isRoomHost()) {
             coopSyncTimer += dt;
-            const syncIv = p2pAllOpen() ? 0.05 : 0.14;
+            const syncIv = p2pAllOpen() ? 0.045 : 0.13;
             if (coopSyncTimer >= syncIv) {
               coopSyncTimer = 0;
               const _bosses = run.enemies.filter(e => e.type === "boss" || e.isBoss);
@@ -5070,7 +5082,7 @@
             }
           } else if (run.mode === "ffa" && isRoomHost()) {
             coopSyncTimer += dt;
-            if (coopSyncTimer >= (p2pAllOpen() ? 0.05 : 0.14)) {
+            if (coopSyncTimer >= (p2pAllOpen() ? 0.045 : 0.13)) {
               coopSyncTimer = 0;
               ws.send(JSON.stringify({
                 type: "ffa_bots",
@@ -5599,10 +5611,15 @@
 
         // Smooth interpolate remote peers, bots & Coop enemies for minimal lag feel
         if (run.mode === "ffa" && !isRoomHost()) {
-          const kBot = Math.min(1, dt * 12);
+          const kBot = 1 - Math.exp(-12 * dt);
           for (const rb of run.bots) {
-            if (typeof rb.tx === "number") rb.x += (rb.tx - rb.x) * kBot;
-            if (typeof rb.ty === "number") rb.y += (rb.ty - rb.y) * kBot;
+            if (typeof rb.tx === "number") {
+              rb.tx += (rb.vx || 0) * dt;
+              rb.ty += (rb.vy || 0) * dt;
+              const db = Math.hypot(rb.tx - rb.x, rb.ty - rb.y);
+              if (db > 260) { rb.x = rb.tx; rb.y = rb.ty; }
+              else { rb.x += (rb.tx - rb.x) * kBot; rb.y += (rb.ty - rb.y) * kBot; }
+            }
           }
         } else if (run.mode === "coop" && !isRoomHost()) {
           const kEn = 1 - Math.exp(-12 * dt);
