@@ -985,6 +985,26 @@
         pulse: "Плазма", orbit: "Вихрь", chain: "Молния",
         rail: "Рельса", mine: "Мина", trail: "Огонь"
       };
+      function synKey(a, b) {
+        return a < b ? `${a}_${b}` : `${b}_${a}`;
+      }
+      const SYNERGY_DEFS = {
+        orbit_pulse: { name: "Буря клинков", icon: "💠🌀", cd: 2.4, desc: "Каждые 2.4с выпускает кольцо из 6 пробивающих плазменных лезвий." },
+        chain_pulse: { name: "Шок-импульс", icon: "💠⚡", cd: 2.2, desc: "Каждые 2.2с бьёт 3 зарядами и пускает цепную дугу по 3 целям." },
+        pulse_rail:  { name: "Сверхновая игла", icon: "💠🔦", cd: 2.8, desc: "Каждые 2.8с запускает пробивающее копьё (720px) и веер из 4 искр." },
+        mine_pulse:  { name: "Кассетная плазма", icon: "💠💣", cd: 3.4, desc: "Каждые 3.4с сбрасывает кластер-мину, взрывающуюся кольцом из 6 снарядов." },
+        pulse_trail: { name: "Плазменный след", icon: "💠🔥", cd: 2.4, desc: "Каждые 2.4с оставляет 2 огненные лужи и выпускает 4 пламенные искры." },
+        chain_orbit: { name: "Катушка Тесла", icon: "🌀⚡", cd: 1.9, desc: "Каждые 1.9с бьёт электрическим кольцом и дугами по 4 врагам рядом." },
+        orbit_rail:  { name: "Лазерная орбита", icon: "🌀🔦", cd: 2.6, desc: "Каждые 2.6с вращает двойной встречный лазер (420px) вокруг игрока." },
+        mine_orbit:  { name: "Вихревой коллапс", icon: "🌀💣", cd: 3.5, desc: "Каждые 3.5с стягивает врагов в 195px и взрывает грави-волной." },
+        orbit_trail: { name: "Огненный хоровод", icon: "🌀🔥", cd: 2.5, desc: "Каждые 2.5с зажигает кольцо из 4 огненных луж и жар-волну вокруг себя." },
+        chain_rail:  { name: "Громовой рельсотрон", icon: "⚡🔦", cd: 2.9, desc: "Каждые 2.9с пробивает линию лучом (680px) и разветвляет молнии на 3 цели." },
+        chain_mine:  { name: "Электро-бомба", icon: "⚡💣", cd: 3.3, desc: "Каждые 3.3с кидает ЭМИ-мину, взрывающуюся волной и дугами на 4 цели." },
+        chain_trail: { name: "Ионизированный след", icon: "⚡🔥", cd: 2.2, desc: "Каждые 2.2с создаёт грозовую зону под ногами и бьёт 3 врагов дугами." },
+        mine_rail:   { name: "Сингулярный луч", icon: "🔦💣", cd: 3.4, desc: "Каждые 3.4с бьёт грави-лучом (640px) и ставит грави-мину на ближайшую цель." },
+        rail_trail:  { name: "Термальный разрез", icon: "🔦🔥", cd: 2.8, desc: "Каждые 2.8с прожигает линию лучом (620px), оставляя 4 огненные лужи." },
+        mine_trail:  { name: "Напалм-кратер", icon: "💣🔥", cd: 3.4, desc: "Каждые 3.4с кидает магма-мину, оставляющую широкий огненный кратер." }
+      };
       function getSynergyPairs() {
         if (!run || !Array.isArray(run.lv3Order)) return [];
         const ord = run.lv3Order;
@@ -994,30 +1014,205 @@
         }
         return pairs;
       }
-      function hasWeaponSynergy(wid) {
-        return getSynergyPairs().some(pr => pr[0] === wid || pr[1] === wid);
-      }
-      const SYN_BONUS = {
-        pulse: "+20% урон, 20% шанс искры",
-        orbit: "+30% скор. вращения, +25% урон",
-        chain: "+20% урон, +1 скачок",
-        rail: "+22% урон, +4px ширина луча",
-        mine: "+35% урон, +35% тяга, +25% радиус",
-        trail: "+25% урон, +20% радиус и время"
-      };
       function getActiveSynergies() {
         return getSynergyPairs().map(([a, b], idx) => {
-          const wa = WEAPON_DEFS[a], wb = WEAPON_DEFS[b];
+          const key = synKey(a, b);
+          const def = SYNERGY_DEFS[key];
           const na = SYN_SHORT[a] || a, nb = SYN_SHORT[b] || b;
-          const ba = SYN_BONUS[a] || "", bb = SYN_BONUS[b] || "";
           return {
-            id: `${a}_${b}`,
+            id: key,
             pair: [a, b],
-            icon: `${wa ? wa.icon : ""}${wb ? wb.icon : ""}`,
-            name: `${na}-${nb}`,
-            desc: `№${idx + 1}: ${na} (${ba}) + ${nb} (${bb})`
+            pairLabel: `${na} + ${nb}`,
+            icon: def ? def.icon : "✨",
+            name: def ? def.name : `${na}-${nb}`,
+            cd: def ? def.cd : 2.8,
+            desc: def ? `№${idx + 1} (${na} + ${nb}): ${def.desc}` : `№${idx + 1}: уникальная связь ${na} и ${nb}.`
           };
         });
+      }
+      function synHitTarget(t, dmg) {
+        if (!t || t.hp === undefined || t.hp <= 0) return;
+        if (t === run.comet) damageComet(dmg);
+        else if (t.kind === "crystal") damageCrystal(t, dmg);
+        else damageEnemy(t, dmg, 0, 0, true);
+      }
+      function synSendBeam(x1, y1, x2, y2, color, width, life = 0.22) {
+        run.beams.push({ x1, y1, x2, y2, color, width, life, maxLife: life });
+        if (run.mode === "coop" && ws && ws.readyState === 1) {
+          ws.send(JSON.stringify({ type: "coop_fx", kind: "beam", x1: Math.round(x1), y1: Math.round(y1), x2: Math.round(x2), y2: Math.round(y2), color, width, life }));
+        }
+      }
+      function synSendShockwave(x, y, maxR, color, life = 0.3) {
+        run.shockwaves.push({ x, y, r: 14, maxR, life, maxLife: life, color });
+        if (run.mode === "coop" && ws && ws.readyState === 1) {
+          ws.send(JSON.stringify({ type: "coop_fx", kind: "shockwave", x: Math.round(x), y: Math.round(y), maxR: Math.round(maxR), color, life }));
+        }
+      }
+      function synSendPool(x, y, r, dmg, life) {
+        run.pools.push({ x, y, r, dmg, life, tick: 0 });
+        if (run.mode === "coop" && ws && ws.readyState === 1 && run.pools.length <= 75) {
+          ws.send(JSON.stringify({ type: "coop_fx", kind: "pool", x: Math.round(x), y: Math.round(y), r: Math.round(r), life }));
+        }
+      }
+      function synSendMine(sx, sy, tx, ty, r, dmg, fuse, flight, mega = false, extra = {}) {
+        const m = { x: sx, y: sy, sx, sy, tx, ty, t: 0, flight, z: 0, landed: false, r, dmg, fuse, maxFuse: fuse, pull: true, mega, ...extra };
+        run.mines.push(m);
+        if (run.mode === "coop" && ws && ws.readyState === 1) {
+          ws.send(JSON.stringify({ type: "coop_fx", kind: "mine", sx: Math.round(sx), sy: Math.round(sy), tx: Math.round(tx), ty: Math.round(ty), flight, r: Math.round(r), fuse, maxFuse: fuse, mega }));
+        }
+      }
+      function synSendBullets(x, y, shots, dmg, pierce = 2, life = 1.0, color = "#72efdd") {
+        for (const sh of shots) {
+          run.bullets.push({ x, y, vx: sh.vx, vy: sh.vy, r: 5.5, dmg, pierce, life, hitIds: new Set() });
+        }
+        if (ws && ws.readyState === 1 && shots.length) {
+          ws.send(JSON.stringify({ type: "shoot", x: Math.round(x), y: Math.round(y), vx: Math.round(shots[0].vx), vy: Math.round(shots[0].vy), shots: shots.map(s => ({ vx: Math.round(s.vx), vy: Math.round(s.vy) })), dmg: Math.round(dmg * run.player.dmgMult * 0.65), color }));
+        }
+      }
+      function synFireBeamLine(x, y, ang, length, halfW, color, width, dmg) {
+        const x2 = x + Math.cos(ang) * length, y2 = y + Math.sin(ang) * length;
+        synSendBeam(x, y, x2, y2, color, width, 0.24);
+        const dx = Math.cos(ang), dy = Math.sin(ang);
+        const hitList = [];
+        for (const e of run.enemies) {
+          if (e.hp <= 0) continue;
+          const vx = e.x - x, vy = e.y - y, proj = vx * dx + vy * dy;
+          if (proj >= 0 && proj <= length && Math.abs(vx * -dy + vy * dx) <= e.r + halfW) { hitList.push(e); damageEnemy(e, dmg, 0, 0, true); }
+        }
+        if (run.comet && run.comet.hp > 0) {
+          const vx = run.comet.x - x, vy = run.comet.y - y, proj = vx * dx + vy * dy;
+          if (proj >= 0 && proj <= length && Math.abs(vx * -dy + vy * dx) <= run.comet.r + halfW) { hitList.push(run.comet); damageComet(dmg); }
+        }
+        for (let pi = run.props.length - 1; pi >= 0; pi--) {
+          const pr = run.props[pi];
+          if (pr.kind !== "crystal") continue;
+          const vx = pr.x - x, vy = pr.y - y, proj = vx * dx + vy * dy;
+          if (proj >= 0 && proj <= length && Math.abs(vx * -dy + vy * dx) <= pr.r + halfW) { hitList.push(pr); damageCrystal(pr, dmg); }
+        }
+        return hitList;
+      }
+      function synChainArc(ox, oy, maxTargets, maxDist, color, dmg) {
+        const hit = new Set();
+        let px0 = ox, py0 = oy;
+        for (let j = 0; j < maxTargets; j++) {
+          let best = null, bd = maxDist * maxDist;
+          for (const e of run.enemies) { if (hit.has(e) || e.hp <= 0) continue; const d = (e.x - px0) ** 2 + (e.y - py0) ** 2; if (d < bd) { bd = d; best = e; } }
+          if (run.comet && !hit.has(run.comet) && run.comet.hp > 0) { const d = (run.comet.x - px0) ** 2 + (run.comet.y - py0) ** 2; if (d < bd) { bd = d; best = run.comet; } }
+          for (const pr of run.props) { if (pr.kind !== "crystal" || hit.has(pr) || pr.hp <= 0) continue; const d = (pr.x - px0) ** 2 + (pr.y - py0) ** 2; if (d < bd) { bd = d; best = pr; } }
+          if (!best) break;
+          hit.add(best);
+          synSendBeam(px0, py0, best.x, best.y, color, 3.2, 0.18);
+          px0 = best.x; py0 = best.y;
+          synHitTarget(best, dmg);
+        }
+      }
+      function updateSynergyEffects(dt, effHaste) {
+        if (!run || run.mode === "ffa" || run.spectating || run.player.hp <= 0) return;
+        const p = run.player;
+        if (!Array.isArray(p.synCd)) p.synCd = [0, 0];
+        const syns = getActiveSynergies();
+        for (let idx = 0; idx < syns.length && idx < 2; idx++) {
+          const sy = syns[idx];
+          p.synCd[idx] = (p.synCd[idx] || 0) - dt;
+          if (p.synCd[idx] > 0) continue;
+          const lv = p.lvl || 1;
+          const t = nearestEnemy(p.x, p.y, 620, true);
+          const ba = t ? Math.atan2(t.y - p.y, t.x - p.x) : Math.atan2(p.aimY, p.aimX);
+          const tx = t ? t.x : p.x + Math.cos(ba) * 190;
+          const ty = t ? t.y : p.y + Math.sin(ba) * 190;
+          let fired = true;
+          const id = sy.id;
+          if (id === "orbit_pulse") {
+            const shots = [];
+            for (let k = 0; k < 6; k++) {
+              const a = p.orbitAngle + (k / 6) * Math.PI * 2;
+              shots.push({ vx: Math.cos(a) * 520, vy: Math.sin(a) * 520 });
+            }
+            synSendBullets(p.x, p.y, shots, Math.round(24 + lv * 3), 2, 0.95, "#72efdd");
+            synSendShockwave(p.x, p.y, 92, "#72efdd", 0.24);
+          } else if (id === "chain_pulse") {
+            if (!t) { fired = false; }
+            else {
+              const shots = [-0.14, 0, 0.14].map(off => ({ vx: Math.cos(ba + off) * 580, vy: Math.sin(ba + off) * 580 }));
+              synSendBullets(p.x, p.y, shots, Math.round(20 + lv * 2.5), 1, 0.95, "#fde047");
+              synChainArc(t.x, t.y, 3, 210, "#fde047", Math.round(24 + lv * 3));
+            }
+          } else if (id === "pulse_rail") {
+            if (!t) { fired = false; }
+            else {
+              synFireBeamLine(p.x, p.y, ba, 720, 14, "#38f9d7", 8, Math.round(50 + lv * 5.8));
+              const shots = [-0.24, -0.08, 0.08, 0.24].map(off => ({ vx: Math.cos(ba + off) * 540, vy: Math.sin(ba + off) * 540 }));
+              synSendBullets(p.x, p.y, shots, Math.round(18 + lv * 2.2), 1, 0.85, "#38f9d7");
+            }
+          } else if (id === "mine_pulse") {
+            synSendMine(p.x, p.y, tx, ty, 78, Math.round(38 + lv * 4), 0.55, 0.34, false, { clusterCount: 6 });
+          } else if (id === "pulse_trail") {
+            const ang2 = ba + Math.PI * 0.5;
+            synSendPool(p.x + Math.cos(ang2) * 32, p.y + Math.sin(ang2) * 32, 34, Math.round(14 + lv * 2), 2.5);
+            synSendPool(p.x - Math.cos(ang2) * 32, p.y - Math.sin(ang2) * 32, 34, Math.round(14 + lv * 2), 2.5);
+            if (t) {
+              const shots = [-0.21, -0.07, 0.07, 0.21].map(off => ({ vx: Math.cos(ba + off) * 500, vy: Math.sin(ba + off) * 500 }));
+              synSendBullets(p.x, p.y, shots, Math.round(22 + lv * 2.6), 1, 0.9, "#fb923c");
+            }
+          } else if (id === "chain_orbit") {
+            synSendShockwave(p.x, p.y, 165, "#38bdf8", 0.28);
+            synChainArc(p.x, p.y, 4, 240, "#38bdf8", Math.round(26 + lv * 3.2));
+          } else if (id === "orbit_rail") {
+            const rotA = run.time * 1.4;
+            synFireBeamLine(p.x, p.y, rotA, 420, 12, "#72efdd", 7, Math.round(42 + lv * 4.8));
+            synFireBeamLine(p.x, p.y, rotA + Math.PI, 420, 12, "#ff9f1c", 7, Math.round(42 + lv * 4.8));
+          } else if (id === "mine_orbit") {
+            const pullR = 195;
+            for (const e of run.enemies) {
+              if (e.type === "boss" || e.hp <= 0) continue;
+              const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
+              if (d < pullR && d > 24) { e.x += (dx / d) * Math.min(68, d * 0.45); e.y += (dy / d) * Math.min(68, d * 0.45); }
+            }
+            synSendShockwave(p.x, p.y, 155, "#c084fc", 0.32);
+            const dmg = Math.round(44 + lv * 5);
+            for (const e of run.enemies) if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 155 + e.r) damageEnemy(e, dmg, 0, 0, true);
+            if (run.comet && Math.hypot(run.comet.x - p.x, run.comet.y - p.y) <= 155 + run.comet.r) damageComet(dmg);
+            for (let pi = run.props.length - 1; pi >= 0; pi--) { const pr = run.props[pi]; if (pr.kind === "crystal" && Math.hypot(pr.x - p.x, pr.y - p.y) <= 155 + pr.r) damageCrystal(pr, dmg); }
+          } else if (id === "orbit_trail") {
+            for (let k = 0; k < 4; k++) {
+              const a = p.orbitAngle + (k / 4) * Math.PI * 2;
+              synSendPool(p.x + Math.cos(a) * 82, p.y + Math.sin(a) * 82, 40, Math.round(16 + lv * 2.2), 2.6);
+            }
+            synSendShockwave(p.x, p.y, 125, "#fb923c", 0.28);
+            const dmg = Math.round(22 + lv * 2.6);
+            for (const e of run.enemies) if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 125 + e.r) damageEnemy(e, dmg, 0, 0, true);
+          } else if (id === "chain_rail") {
+            if (!t) { fired = false; }
+            else {
+              const hits = synFireBeamLine(p.x, p.y, ba, 680, 15, "#c084fc", 9, Math.round(46 + lv * 5.2));
+              const src = hits[0] || t;
+              if (src && src.x !== undefined) synChainArc(src.x, src.y, 3, 220, "#fde047", Math.round(24 + lv * 3));
+            }
+          } else if (id === "chain_mine") {
+            synSendMine(p.x, p.y, tx, ty, 95, Math.round(38 + lv * 4.4), 0.65, 0.34, false, { chainBoom: true });
+          } else if (id === "chain_trail") {
+            synSendPool(p.x, p.y, 62, Math.round(15 + lv * 2.2), 2.8);
+            synChainArc(p.x, p.y, 3, 260, "#7dd3fc", Math.round(24 + lv * 3));
+          } else if (id === "mine_rail") {
+            if (!t) { fired = false; }
+            else {
+              const hits = synFireBeamLine(p.x, p.y, ba, 640, 16, "#b388ff", 11, Math.round(44 + lv * 5));
+              const mt = hits[0] || t;
+              synSendMine(mt.x, mt.y, mt.x, mt.y, 82, Math.round(34 + lv * 4), 0.55, 0.08, true);
+            }
+          } else if (id === "rail_trail") {
+            if (!t) { fired = false; }
+            else {
+              synFireBeamLine(p.x, p.y, ba, 620, 16, "#fb923c", 10, Math.round(38 + lv * 4.5));
+              for (let k = 1; k <= 4; k++) {
+                synSendPool(p.x + Math.cos(ba) * (k * 125), p.y + Math.sin(ba) * (k * 125), 34, Math.round(15 + lv * 2), 2.4);
+              }
+            }
+          } else if (id === "mine_trail") {
+            synSendMine(p.x, p.y, tx, ty, 96, Math.round(40 + lv * 4.8), 0.65, 0.34, false, { napalmPool: true });
+          }
+          p.synCd[idx] = fired ? sy.cd * effHaste : 0.25;
+        }
       }
 
       function createContract(doneCount = 0) {
@@ -1401,9 +1596,10 @@
         return SKINS.find(s => s.id === save.skin) || SKINS[0];
       }
       function calcXpNeed(lvl) {
-        if (lvl < 10) return Math.round(18 + (lvl - 1) * 15 + (lvl - 1) * (lvl - 1) * 1.6);
-        if (lvl < 20) return Math.round(280 + (lvl - 10) * 35);
-        return Math.round(630 + (lvl - 20) * 48);
+        if (lvl < 4) return Math.round(28 + (lvl - 1) * 32);
+        if (lvl < 10) return Math.round(145 + (lvl - 4) * 65 + (lvl - 4) * (lvl - 4) * 10);
+        if (lvl < 20) return Math.round(840 + (lvl - 10) * 105);
+        return Math.round(1890 + (lvl - 20) * 145);
       }
 
       // Synth Audio
@@ -1637,6 +1833,8 @@
         } else if (fx.kind === "pool") {
           if (run.pools.length > 90) run.pools.shift();
           run.pools.push({ x: fx.x, y: fx.y, r: fx.r || 27, dmg: 0, life: fx.life || 2.0, tick: 99, visualOnly: true });
+        } else if (fx.kind === "shockwave") {
+          run.shockwaves.push({ x: fx.x, y: fx.y, r: 14, maxR: fx.maxR || 120, life: fx.life || 0.28, maxLife: fx.life || 0.28, color: fx.color || "#38f9d7" });
         }
       }
       function applyCoopReward(kind, data, ts) {
@@ -3589,7 +3787,7 @@
             critChance: startCrit,
             armor: 0, regen: 0,
             weapons: startWeapons, passives: {},
-            cd: { pulse: 0, chain: 0, rail: 0, mine: 0, trail: 0 },
+            cd: { pulse: 0, chain: 0, rail: 0, mine: 0, trail: 0 }, synCd: [0, 0],
             orbitAngle: 0, trailPoints: []
           },
           bots: mode === "ffa" ? spawnArenaBots("ffa").slice(0, Math.min(pvpBotCount, Math.max(0, 6 - (1 + peers.size)))) : [],
@@ -4211,8 +4409,9 @@
               const _idx = run.lv3Order.length;
               if (_idx === 2 || _idx === 4) {
                 const _a = run.lv3Order[_idx - 2], _b = run.lv3Order[_idx - 1];
-                const _na = SYN_SHORT[_a] || _a, _nb = SYN_SHORT[_b] || _b;
-                showToast(`✨ СИНЕРГИЯ №${_idx / 2}: ${_na}-${_nb}!`, 2400);
+                const _sd = SYNERGY_DEFS[synKey(_a, _b)];
+                const _sn = _sd ? `${_sd.icon} ${_sd.name}` : `${SYN_SHORT[_a] || _a}-${SYN_SHORT[_b] || _b}`;
+                showToast(`✨ СИНЕРГИЯ №${_idx / 2}: ${_sn}!`, 2800);
                 burst(p.x, p.y, "#ffd166", 20, 190);
               }
             }
@@ -5538,18 +5737,12 @@
               for (let i = 0; i < cnt; i++) {
                 const a = ba + (cnt === 1 ? 0 : (i - (cnt - 1) / 2) * 0.13);
                 const vx = Math.cos(a) * 590, vy = Math.sin(a) * 590;
-                const pDmg = Math.round((18 + lv * 7) * (hasWeaponSynergy("pulse") ? 1.2 : 1));
+                const pDmg = 18 + lv * 7;
                 run.bullets.push({ x: p.x, y: p.y, vx, vy, r: 5, dmg: pDmg, pierce: lv >= 5 ? 3 : lv >= 4 ? 2 : 1, life: 1.2, hitIds: new Set() });
                 _volley.push({ vx: Math.round(vx), vy: Math.round(vy) });
               }
               if (ws && ws.readyState === 1 && _volley.length) {
                 ws.send(JSON.stringify({ type: "shoot", x: p.x, y: p.y, vx: _volley[0].vx, vy: _volley[0].vy, shots: _volley, dmg: Math.round((18 + lv * 7) * p.dmgMult * 0.65), color: getSkin().glow }));
-              }
-              if (hasWeaponSynergy("pulse") && Math.random() < 0.2 && t && t.hp !== undefined) {
-                run.beams.push({ x1: p.x, y1: p.y, x2: t.x, y2: t.y, color: "#72efdd", width: 2.5, life: 0.12 });
-                if (t === run.comet) damageComet(14 + lv * 4);
-                else if (t.kind === "crystal") damageCrystal(t, 14 + lv * 4);
-                else damageEnemy(t, 14 + lv * 4, 0, 0, true);
               }
               audio.shoot();
               p.cd.pulse = Math.max(0.16, 0.48 * Math.pow(0.89, lv - 1)) * effHaste;
@@ -5563,8 +5756,7 @@
           const vortexUlt = run.arch && run.arch.id === "vortex" && p.ultActive > 0;
           const rad = (66 + lv * 9) * (vortexUlt ? 1.75 : 1);
           const blockR = (16 + lv * 1.5) * (vortexUlt ? 1.45 : 1);
-          const blazeSyn = hasWeaponSynergy("orbit");
-          p.orbitAngle += dt * (3.2 + lv * 0.55) * (blazeSyn ? 1.3 : 1) * (vortexUlt ? 2.1 : 1);
+          p.orbitAngle += dt * (3.2 + lv * 0.55) * (vortexUlt ? 2.1 : 1);
           for (let i = 0; i < count; i++) {
             const a = p.orbitAngle + (i / count) * Math.PI * 2, ox = p.x + Math.cos(a) * rad, oy = p.y + Math.sin(a) * rad;
             for (let bi = run.eBullets.length - 1; bi >= 0; bi--) {
@@ -5575,11 +5767,11 @@
                 run.eBullets.splice(bi, 1);
               }
             }
-            for (const e of run.enemies) if ((e.orbitCd || 0) <= 0 && Math.hypot(e.x - ox, e.y - oy) < e.r + 14) { e.orbitCd = 0.28; damageEnemy(e, Math.round((16 + lv * 8) * (blazeSyn ? 1.25 : 1))); }
-            if (run.comet && (run.comet.orbitCd || 0) <= 0 && Math.hypot(run.comet.x - ox, run.comet.y - oy) < run.comet.r + 14) { run.comet.orbitCd = 0.28; damageComet(Math.round((16 + lv * 8) * (blazeSyn ? 1.25 : 1))); }
+            for (const e of run.enemies) if ((e.orbitCd || 0) <= 0 && Math.hypot(e.x - ox, e.y - oy) < e.r + 14) { e.orbitCd = 0.28; damageEnemy(e, 16 + lv * 8); }
+            if (run.comet && (run.comet.orbitCd || 0) <= 0 && Math.hypot(run.comet.x - ox, run.comet.y - oy) < run.comet.r + 14) { run.comet.orbitCd = 0.28; damageComet(16 + lv * 8); }
             for (let pi = run.props.length - 1; pi >= 0; pi--) {
               const pr = run.props[pi];
-              if (pr.kind === "crystal" && (pr.orbitCd || 0) <= 0 && Math.hypot(pr.x - ox, pr.y - oy) < pr.r + 14) { pr.orbitCd = 0.28; damageCrystal(pr, Math.round((16 + lv * 8) * (blazeSyn ? 1.25 : 1))); }
+              if (pr.kind === "crystal" && (pr.orbitCd || 0) <= 0 && Math.hypot(pr.x - ox, pr.y - oy) < pr.r + 14) { pr.orbitCd = 0.28; damageCrystal(pr, 16 + lv * 8); }
             }
           }
         }
@@ -5589,9 +5781,8 @@
             let cur = nearestEnemy(p.x, p.y, 450, true);
             if (cur && cur.hp !== undefined) {
               const hit = new Set(); let px0 = p.x, py0 = p.y;
-              const _chainSyn = hasWeaponSynergy("chain");
-              const _chainDmg = Math.round((20 + lv * 9) * (_chainSyn ? 1.2 : 1));
-              for (let j = 0; j < ((lv >= 5 ? 9 : 2 + lv) + (_chainSyn ? 1 : 0)) && cur; j++) {
+              const _chainDmg = 20 + lv * 9;
+              for (let j = 0; j < (lv >= 5 ? 9 : 2 + lv) && cur; j++) {
                 hit.add(cur); run.beams.push({ x1: px0, y1: py0, x2: cur.x, y2: cur.y, color: "#72efdd", width: 3, life: 0.16 });
                 if (run.mode === "coop" && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_fx", kind: "beam", x1: Math.round(px0), y1: Math.round(py0), x2: Math.round(cur.x), y2: Math.round(cur.y), color: "#72efdd", width: 3, life: 0.16 }));
                 px0 = cur.x; py0 = cur.y;
@@ -5615,20 +5806,19 @@
             if (t) {
               const ba = Math.atan2(t.y - p.y, t.x - p.x);
               for (const a of lv >= 5 ? [ba, ba + Math.PI] : [ba]) {
-                const _railSyn = hasWeaponSynergy("rail");
-                const _railDmg = Math.round((46 + lv * 20) * (_railSyn ? 1.22 : 1));
-                const _railW = 7 + lv * 2 + (_railSyn ? 4 : 0);
+                const _railDmg = 46 + lv * 20;
+                const _railW = 7 + lv * 2;
                 const _rx2 = p.x + Math.cos(a) * 620, _ry2 = p.y + Math.sin(a) * 620;
                 run.beams.push({ x1: p.x, y1: p.y, x2: _rx2, y2: _ry2, color: "#ff9f1c", width: _railW, life: 0.22 });
                 if (run.mode === "coop" && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_fx", kind: "beam", x1: Math.round(p.x), y1: Math.round(p.y), x2: Math.round(_rx2), y2: Math.round(_ry2), color: "#ff9f1c", width: _railW, life: 0.22 }));
                 const dx = Math.cos(a), dy = Math.sin(a);
-                for (const e of run.enemies) { const vx = e.x - p.x, vy = e.y - p.y, proj = vx * dx + vy * dy; if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= e.r + 14 + lv * 2 + (_railSyn ? 3 : 0)) damageEnemy(e, _railDmg, 0, 0, true); }
-                if (run.comet) { const vx = run.comet.x - p.x, vy = run.comet.y - p.y, proj = vx * dx + vy * dy; if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= run.comet.r + 14 + lv * 2 + (_railSyn ? 3 : 0)) damageComet(_railDmg); }
+                for (const e of run.enemies) { const vx = e.x - p.x, vy = e.y - p.y, proj = vx * dx + vy * dy; if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= e.r + 14 + lv * 2) damageEnemy(e, _railDmg, 0, 0, true); }
+                if (run.comet) { const vx = run.comet.x - p.x, vy = run.comet.y - p.y, proj = vx * dx + vy * dy; if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= run.comet.r + 14 + lv * 2) damageComet(_railDmg); }
                 for (let pi = run.props.length - 1; pi >= 0; pi--) {
                   const pr = run.props[pi];
                   if (pr.kind !== "crystal") continue;
                   const vx = pr.x - p.x, vy = pr.y - p.y, proj = vx * dx + vy * dy;
-                  if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= pr.r + 14 + lv * 2 + (_railSyn ? 3 : 0)) damageCrystal(pr, _railDmg);
+                  if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= pr.r + 14 + lv * 2) damageCrystal(pr, _railDmg);
                 }
               }
               audio.dash(); p.cd.rail = Math.max(0.85, 2.3 * Math.pow(0.9, lv - 1)) * effHaste;
@@ -5684,13 +5874,13 @@
         if (p.weapons.trail) {
           const lv = p.weapons.trail; p.cd.trail -= dt;
           if (p.cd.trail <= 0 && Math.hypot(p.vx, p.vy) > 35) {
-            const _trSyn = hasWeaponSynergy("trail");
-            const _pr = Math.round((22 + lv * 5) * (_trSyn ? 1.2 : 1)), _pl = (2.0 + lv * 0.3) * (_trSyn ? 1.2 : 1);
-            run.pools.push({ x: p.x, y: p.y, r: _pr, dmg: Math.round((11 + lv * 5) * (_trSyn ? 1.25 : 1)), life: _pl, tick: 0 });
+            const _pr = 22 + lv * 5, _pl = 2.0 + lv * 0.3;
+            run.pools.push({ x: p.x, y: p.y, r: _pr, dmg: 11 + lv * 5, life: _pl, tick: 0 });
             if (run.mode === "coop" && ws && ws.readyState === 1 && run.pools.length <= 65) ws.send(JSON.stringify({ type: "coop_fx", kind: "pool", x: Math.round(p.x), y: Math.round(p.y), r: _pr, life: _pl }));
             p.cd.trail = 0.24;
           }
         }
+        updateSynergyEffects(dt, effHaste);
         } // end alive weapons firing
 
         // Update AI Bots (FFA rivals or Coop allies) — only host simulates PvP bots
@@ -5927,10 +6117,9 @@
             continue;
           }
           m.fuse -= dt;
-          const singSyn = hasWeaponSynergy("mine");
           if (m.pull) {
-            const pullStrength = (m.mega ? 195 : 115) * (singSyn ? 1.35 : 1);
-            const pullRange = m.r * (m.mega ? 1.45 : 1.2) * (singSyn ? 1.25 : 1);
+            const pullStrength = m.mega ? 195 : 115;
+            const pullRange = m.r * (m.mega ? 1.45 : 1.2);
             for (const e of run.enemies) {
               if (e.type === "boss" || e.hp <= 0) continue;
               const dx = m.x - e.x, dy = m.y - e.y, d = Math.hypot(dx, dy) || 1;
@@ -5946,12 +6135,26 @@
             run.shockwaves.push({ x: m.x, y: m.y, r: 12, maxR: m.r, life: 0.28, maxLife: 0.28, color: m.mega ? "#b388ff" : "#ff9f1c" });
             burst(m.x, m.y, m.mega ? "#b388ff" : "#ff9f1c", m.mega ? 30 : 22, m.mega ? 270 : 220);
             if (!m.visualOnly) {
-              const mDmg = Math.round(m.dmg * (singSyn ? 1.35 : 1));
+              const mDmg = Math.round(m.dmg);
               for (const e of run.enemies) if (Math.hypot(e.x - m.x, e.y - m.y) <= m.r + e.r) damageEnemy(e, mDmg);
               if (run.comet && Math.hypot(run.comet.x - m.x, run.comet.y - m.y) <= m.r + run.comet.r) damageComet(mDmg);
               for (let pi = run.props.length - 1; pi >= 0; pi--) {
                 const pr = run.props[pi];
                 if (pr.kind === "crystal" && Math.hypot(pr.x - m.x, pr.y - m.y) <= m.r + pr.r) damageCrystal(pr, mDmg);
+              }
+              if (m.clusterCount) {
+                const shots = [];
+                for (let k = 0; k < m.clusterCount; k++) {
+                  const a = (k / m.clusterCount) * Math.PI * 2;
+                  shots.push({ vx: Math.cos(a) * 460, vy: Math.sin(a) * 460 });
+                }
+                synSendBullets(m.x, m.y, shots, Math.round(16 + (run.player.lvl || 1) * 2), 1, 0.72, "#72efdd");
+              }
+              if (m.chainBoom) {
+                synChainArc(m.x, m.y, 4, 225, "#fde047", Math.round(24 + (run.player.lvl || 1) * 3));
+              }
+              if (m.napalmPool) {
+                synSendPool(m.x, m.y, 72, Math.round(16 + (run.player.lvl || 1) * 2.4), 3.2);
               }
             }
             run.mines.splice(i, 1);
