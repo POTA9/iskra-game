@@ -444,6 +444,54 @@
       background: rgba(16, 26, 48, 0.85); color: var(--muted); font: 800 13px Inter, sans-serif; cursor: pointer;
     }
     .bot-cfg-btn.active { border-color: var(--cyan); background: rgba(56, 249, 215, 0.18); color: var(--cyan); }
+
+    /* Archetype selector */
+    .arch-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 6px; }
+    @media (max-width: 500px), (orientation: portrait) and (pointer: coarse) { .arch-grid { grid-template-columns: repeat(2, 1fr); } }
+    .arch-btn {
+      padding: 7px 6px; border-radius: 11px; border: 1.5px solid rgba(255, 255, 255, 0.14);
+      background: rgba(8, 14, 28, 0.85); color: var(--muted); cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 2px; transition: all 0.12s;
+    }
+    .arch-btn .ai { font-size: 16px; }
+    .arch-btn .an { font-size: 11.5px; font-weight: 800; color: var(--text); }
+    .arch-btn.active { border-color: var(--gold); background: rgba(255, 209, 102, 0.14); color: var(--gold); }
+    .arch-desc { min-height: 15px; margin-bottom: 10px; font-size: 11.5px; color: var(--muted); }
+
+    /* Synergy badges & Contract pill */
+    .synergy-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 5px; pointer-events: none; }
+    .syn-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+      background: linear-gradient(135deg, rgba(255, 209, 102, 0.22), rgba(179, 136, 255, 0.22));
+      border: 1px solid rgba(255, 209, 102, 0.55); color: #ffe08a;
+      box-shadow: 0 0 12px rgba(255, 209, 102, 0.2);
+    }
+    .buff-pill.contract {
+      background: rgba(56, 249, 215, 0.14); border: 1px solid rgba(56, 249, 215, 0.45);
+      color: var(--cyan); font-weight: 800;
+    }
+    .buff-pill.aegis {
+      background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #7dd3fc; font-weight: 800;
+    }
+    .hud-bottom-left { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+    .anom-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    .anom-btn {
+      flex: 1 1 auto; min-width: 74px; padding: 6px 8px; border-radius: 10px;
+      border: 1.5px solid rgba(255, 255, 255, 0.14); background: rgba(8, 14, 28, 0.85);
+      color: var(--muted); font: 700 11px Inter, sans-serif; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 1px;
+    }
+    .anom-btn .am { font-size: 9.5px; color: var(--gold); font-weight: 800; }
+    .anom-btn.active { border-color: var(--crimson); background: rgba(255, 77, 109, 0.16); color: #fff; }
+    .anom-desc { min-height: 15px; margin-bottom: 10px; font-size: 11px; color: var(--muted); }
+    .cards-grid.class-mode { grid-template-columns: repeat(2, 1fr); }
+    @media (max-width: 520px) { .cards-grid.class-mode { grid-template-columns: 1fr; } }
+    .buff-pill.env {
+      background: rgba(179, 136, 255, 0.16); border: 1px solid rgba(179, 136, 255, 0.5);
+      color: #e9d5ff; font-weight: 800;
+    }
   </style>
 </head>
 <body>
@@ -466,6 +514,9 @@
             <span class="buff-pill combo" id="comboPill" style="display:none">🔥 x1.0</span>
             <span class="buff-pill overdrive" id="overdrivePill" style="display:none">⚡ ПЕРЕГРУЗКА 0с</span>
             <span class="buff-pill wound" id="woundPill" style="display:none">🩹 Реген -50%</span>
+            <span class="buff-pill aegis" id="aegisPill" style="display:none">🛡️ Эгида</span>
+            <span class="buff-pill contract" id="contractPill" style="display:none">🎯 Контракт</span>
+            <span class="buff-pill env" id="envPill" style="display:none">✨ Зона</span>
           </div>
         </div>
 
@@ -495,7 +546,10 @@
     </div>
 
     <div class="hud-bottom">
-      <div class="weapons-row" id="weaponsRow"></div>
+      <div class="hud-bottom-left">
+        <div class="synergy-row" id="synergyRow"></div>
+        <div class="weapons-row" id="weaponsRow"></div>
+      </div>
       <button class="dash-btn" id="dashBtn">
         <span>⚡ РЫВОК</span>
         <span class="dash-pips" id="dashPips"><span class="dash-pip"></span><span class="dash-pip"></span></span>
@@ -581,6 +635,10 @@
         <div class="section-label">Уровень сложности</div>
         <div class="diff-grid" id="diffGrid"></div>
         <div class="diff-desc" id="diffDesc"></div>
+        <div class="section-label" style="margin-top:6px;color:var(--cyan)">🎲 Старт со случайным оружием · выбор класса на Ур. 3</div>
+        <div class="section-label" style="margin-top:4px">Аномалия забега (риск / награда)</div>
+        <div class="anom-grid" id="anomGrid"></div>
+        <div class="anom-desc" id="anomDesc"></div>
       </div>
 
       <button class="primary-btn" id="startBtn">В БОЙ</button>
@@ -741,6 +799,14 @@
       const comboPill = document.getElementById("comboPill");
       const overdrivePill = document.getElementById("overdrivePill");
       const woundPill = document.getElementById("woundPill");
+      const aegisPill = document.getElementById("aegisPill");
+      const contractPill = document.getElementById("contractPill");
+      const envPill = document.getElementById("envPill");
+      const synergyRow = document.getElementById("synergyRow");
+      const archGrid = document.getElementById("archGrid");
+      const archDescEl = document.getElementById("archDesc");
+      const anomGrid = document.getElementById("anomGrid");
+      const anomDescEl = document.getElementById("anomDesc");
       const modeChip = document.getElementById("modeChip");
       const waveChip = document.getElementById("waveChip");
       const timeChip = document.getElementById("timeChip");
@@ -807,9 +873,12 @@
         color: "#ffffff",
         grad: "linear-gradient(90deg,#38f9d7,#c084fc,#ff4d6d,#ffd166)"
       };
+      const MAX_WEAPON_SLOTS = 4;
       function playerHasAllWeaponsMaxed() {
         if (!run || !run.player || !run.player.weapons) return false;
-        return Object.keys(WEAPON_DEFS).every(wid => (run.player.weapons[wid] || 0) >= 5);
+        const ids = Object.keys(run.player.weapons);
+        if (ids.length === 0) return false;
+        return ids.length >= MAX_WEAPON_SLOTS && ids.every(wid => (run.player.weapons[wid] || 0) >= 5);
       }
 
       const META_UPGRADES = [
@@ -860,8 +929,98 @@
         crit: { id: "crit", name: "Крит +8%", icon: "🎯", desc: "Криты наносят двойной урон." },
         mag: { id: "mag", name: "Магнит +40%", icon: "🧲", desc: "Тянет кристаллы издалека." },
         armor: { id: "armor", name: "Броня +7%", icon: "🛡️", desc: "Снижает урон (кап 38%)." },
-        regen: { id: "regen", name: "Регенерация", icon: "💚", desc: "+0.85 HP/с (слабее после удара)." }
+        regen: { id: "regen", name: "Регенерация", icon: "💚", desc: "+0.85 HP/с (слабее после удара)." },
+        shield_proc: { id: "shield_proc", name: "Эгида", icon: "🛡️", desc: "Блокирует 1 удар (перезарядка быстрее с уровнем)." },
+        lifesteal: { id: "lifesteal", name: "Вампиризм", icon: "☄️", desc: "Лечит HP за каждые 8 крит. попаданий." },
+        echo_dash: { id: "echo_dash", name: "Эхо-рывок", icon: "💫", desc: "Рывок выпускает веер плазменных искр." }
       };
+
+      const ARCHETYPES = [
+        { id: "assault", name: "Штурмовик", icon: "⚡", ultName: "Авто-шквал", desc: "+12% перезарядки. Каждые 10с авто-кольцо из 12 зарядов (Ур.15: 20)." },
+        { id: "vortex", name: "Вихрь", icon: "🌀", ultName: "Авто-буря", desc: "+12% скорости. Каждые 10с авто-разгон клинков на 3с (Ур.15: +волна)." },
+        { id: "sniper", name: "Снайпер", icon: "🔦", ultName: "Авто-луч", desc: "+12% крита, +10% урона. Каждый 6-й крит бьёт мега-лучом (Ур.15: двойной)." },
+        { id: "demolisher", name: "Подрывник", icon: "💣", ultName: "Авто-сброс", desc: "+22% магнита. Каждые 11с авто-сброс 2 грави-мин (Ур.15: 3 мега-мины)." }
+      ];
+      const ANOMALIES = [
+        { id: "none", name: "Нет", mult: 1.0, badge: "×1.0 ★", desc: "Классический забег без штрафов." },
+        { id: "overheat", name: "Перегрев", mult: 1.25, badge: "+25% ★", desc: "Перезарядка и авто-умения −18% кд, но −15% макс. HP." },
+        { id: "glass", name: "Стекло", mult: 1.35, badge: "+35% ★", desc: "+30% урона, но входящий урон по тебе +25%." },
+        { id: "hyper", name: "Гипер", mult: 1.2, badge: "+20% ★", desc: "+18% скорости и рывок быстрее на 20%, криты ×1.65." },
+        { id: "greed", name: "Жадность", mult: 1.4, badge: "+40% ★", desc: "+30% магнита и +2 ★ за контракт, но регенерация −35%." }
+      ];
+      const ENV_ZONE_DEFS = {
+        speed: { label: "⚡ Разлом скорости", short: "+28% скор.", color: "#38bdf8", fill: "rgba(56,189,248,0.12)", stroke: "rgba(56,189,248,0.55)" },
+        power: { label: "🔥 Плазменный гейзер", short: "+25% урон", color: "#fb923c", fill: "rgba(251,146,60,0.12)", stroke: "rgba(251,146,60,0.55)" },
+        heal: { label: "💚 Резонанс ядра", short: "+2.5 HP/с", color: "#4ade80", fill: "rgba(74,222,128,0.11)", stroke: "rgba(74,222,128,0.52)" }
+      };
+      const ANOM_KEY = "spark_anomaly_v1";
+      let selectedAnomaly = (() => {
+        try {
+          const v = localStorage.getItem(ANOM_KEY);
+          return ANOMALIES.some(a => a.id === v) ? v : "none";
+        } catch (_) { return "none"; }
+      })();
+      function getAnomaly() {
+        return ANOMALIES.find(a => a.id === selectedAnomaly) || ANOMALIES[0];
+      }
+      const ARCH_KEY = "spark_archetype_v1";
+      let selectedArchetype = (() => {
+        try {
+          const v = localStorage.getItem(ARCH_KEY);
+          return ARCHETYPES.some(a => a.id === v) ? v : "assault";
+        } catch (_) { return "assault"; }
+      })();
+      function getArchetype() {
+        return ARCHETYPES.find(a => a.id === selectedArchetype) || ARCHETYPES[0];
+      }
+
+      const SYNERGIES = [
+        { id: "storm_plasma", req: ["pulse", "chain"], minLv: 3, icon: "💠⚡", name: "Плазмо-шторм", desc: "+25% урон импульса и искры-молнии." },
+        { id: "blaze_vortex", req: ["orbit", "trail"], minLv: 3, icon: "🌀🔥", name: "Огненный вихрь", desc: "+30% скорость и +25% урон клинков." },
+        { id: "singularity_rail", req: ["mine", "rail"], minLv: 3, icon: "💣🔦", name: "Сингулярность", desc: "+35% урон мин и сильнее грави-стяжка." }
+      ];
+      function hasSynergy(synId) {
+        if (!run || !run.player || !run.player.weapons) return false;
+        const s = SYNERGIES.find(x => x.id === synId);
+        if (!s) return false;
+        return s.req.every(wid => (run.player.weapons[wid] || 0) >= s.minLv);
+      }
+      function getActiveSynergies() {
+        return SYNERGIES.filter(s => hasSynergy(s.id));
+      }
+
+      function createContract(doneCount = 0) {
+        const tier = Math.min(5, Math.floor(doneCount / 2));
+        const pool = [
+          { type: "hits", target: 40 + tier * 15, label: "Попадания" },
+          { type: "crits", target: 10 + tier * 4, label: "Криты" },
+          { type: "dash", target: 5 + Math.floor(tier / 2), label: "Рывки" },
+          { type: "survive", target: 16 + tier * 2, label: "Без урона" },
+          { type: "combo", target: 10 + tier * 3, label: "Комбо" }
+        ];
+        const prevType = run && run.contract ? run.contract.type : "";
+        const filtered = pool.filter(c => c.type !== prevType);
+        const pick = filtered[Math.floor(Math.random() * filtered.length)] || pool[0];
+        const greedBonus = (run && run.anomaly && run.anomaly.id === "greed") ? 2 : 0;
+        return { type: pick.type, label: pick.label, target: pick.target, prog: 0, reward: 3 + tier + greedBonus };
+      }
+      function advanceContract(type, amount = 1) {
+        if (!run || run.mode === "ffa" || !run.contract || run.spectating || run.player.hp <= 0) return;
+        const ct = run.contract;
+        if (ct.type !== type) return;
+        if (type === "combo") ct.prog = Math.max(ct.prog, amount);
+        else ct.prog += amount;
+        if (ct.prog >= ct.target) {
+          const rw = ct.reward || 3;
+          run.contractsDone = (run.contractsDone || 0) + 1;
+          earnStars(rw, true, true);
+          audio.level();
+          burst(run.player.x, run.player.y, "#38f9d7", 20, 200);
+          addText(run.player.x, run.player.y - 30, `КОНТРАКТ +${rw} ★`, "#38f9d7", true);
+          showToast(`Контракт выполнен: ${ct.label}! +${rw} ★`, 2200);
+          run.contract = createContract(run.contractsDone);
+        }
+      }
 
       const BOT_NAMES = ["НеонВолк", "Квант", "Вектор", "Зеро", "Искра-7", "Фантом", "Астра", "Импульс"];
 
@@ -3213,6 +3372,42 @@
         diffDescEl.style.color = cur.color;
       }
 
+      function renderArchetypeSelector() {
+        if (!archGrid || !archDescEl) return;
+        archGrid.innerHTML = "";
+        const cur = getArchetype();
+        ARCHETYPES.forEach(a => {
+          const btn = document.createElement("button");
+          btn.className = "arch-btn" + (a.id === selectedArchetype ? " active" : "");
+          btn.innerHTML = `<span class="ai">${a.icon}</span><span class="an">${a.name}</span>`;
+          btn.addEventListener("click", () => {
+            selectedArchetype = a.id;
+            try { localStorage.setItem(ARCH_KEY, a.id); } catch (_) {}
+            renderArchetypeSelector();
+          });
+          archGrid.appendChild(btn);
+        });
+        archDescEl.textContent = cur.desc;
+      }
+
+      function renderAnomalySelector() {
+        if (!anomGrid || !anomDescEl) return;
+        anomGrid.innerHTML = "";
+        const cur = getAnomaly();
+        ANOMALIES.forEach(an => {
+          const btn = document.createElement("button");
+          btn.className = "anom-btn" + (an.id === selectedAnomaly ? " active" : "");
+          btn.innerHTML = `<span>${an.name}</span><span class="am">${an.badge}</span>`;
+          btn.addEventListener("click", () => {
+            selectedAnomaly = an.id;
+            try { localStorage.setItem(ANOM_KEY, an.id); } catch (_) {}
+            renderAnomalySelector();
+          });
+          anomGrid.appendChild(btn);
+        });
+        anomDescEl.textContent = cur.desc;
+      }
+
       function updateModeUI() {
         document.querySelectorAll(".mode-card").forEach(el => {
           el.classList.toggle("active", el.dataset.mode === selectedMode);
@@ -3246,6 +3441,7 @@
         }
         muteBtn.textContent = save.muted ? "🔇" : "🔊";
         renderDifficultySelector();
+        renderAnomalySelector();
         updateModeUI();
       }
 
@@ -3281,7 +3477,24 @@
         const mode = selectedMode;
         const isFairPvp = mode === "ffa" && fairPlay;
         const isBR = mode === "ffa" && pvpFormat === "br";
-        const maxHp = isFairPvp ? 120 : (95 + save.meta.hp * 15);
+        const arch = null;
+        const anomaly = (mode !== "ffa") ? getAnomaly() : ANOMALIES[0];
+        let maxHp = isFairPvp ? 120 : (95 + save.meta.hp * 15);
+        if (mode !== "ffa" && anomaly.id === "overheat") maxHp = Math.max(55, Math.round(maxHp * 0.85));
+        let startDashMaxCd = isFairPvp ? 2.2 : Math.max(1.6, 2.5 * (1 - save.meta.spd * 0.04));
+        if (mode !== "ffa" && anomaly.id === "hyper") startDashMaxCd = Math.max(1.1, startDashMaxCd * 0.8);
+        let startSpeed = isFairPvp ? 245 : 232 * (1 + save.meta.spd * 0.05);
+        if (mode !== "ffa" && anomaly.id === "hyper") startSpeed *= 1.18;
+        let startMagnet = 96 * (1 + save.meta.mag * 0.28);
+        if (mode !== "ffa" && anomaly.id === "greed") startMagnet *= 1.3;
+        let startCrit = isFairPvp ? 0.08 : 0.07 + save.meta.crit * 0.05;
+        let startDmgMult = isFairPvp ? 1.0 : (1 + save.meta.dmg * 0.09) * getPrestigeDmgBonus();
+        if (mode !== "ffa" && anomaly.id === "glass") startDmgMult *= 1.3;
+        const startHaste = (mode !== "ffa" && anomaly.id === "overheat") ? 0.82 : 1;
+        const startUltMaxCd = (mode !== "ffa" && anomaly.id === "overheat") ? 8.2 : 10;
+        const _wKeys = Object.keys(WEAPON_DEFS);
+        const _randW = _wKeys[Math.floor(Math.random() * _wKeys.length)] || "pulse";
+        const startWeapons = mode === "ffa" ? { pulse: 1 } : { [_randW]: 1 };
         run = {
           mode, diff, pvpFormat: mode === "ffa" ? pvpFormat : "coop", isBR,
           time: 0, matchDuration: mode === "ffa" ? (isBR ? 0 : (Number(pvpFormat) || 120)) : 0,
@@ -3289,22 +3502,25 @@
           lastHit: null,
           bossCount: 0, mirrorSpawned: false, nextBossAt: diff.bossEvery, nextEventAt: 28,
           activeEvent: null, spawnTimer: 0.35, hitstop: 0, rerolls: 2,
-          combo: 0, comboTimer: 0, overdriveTimer: 0, pendingLevels: 0,
+          combo: 0, comboTimer: 0, comboMilestone: 0, overdriveTimer: 0, pendingLevels: 0,
+          arch, anomaly, classChosen: false, classPickActive: false, contractsDone: 0, contract: null, envZones: [], envTimer: 5, activeEnv: null,
           beacon: null, saveTimer: 0, arenaRadius: 560, spectating: false, specTargetId: "",
           player: {
             x: 0, y: 0, vx: 0, vy: 0, r: 13,
             hp: maxHp, maxHp, xp: 0, xpNeed: calcXpNeed(1), lvl: 1,
             invuln: 0, woundTimer: 0,
-            dashCd: 0, dashMaxCd: isFairPvp ? 2.2 : Math.max(1.6, 2.5 * (1 - save.meta.spd * 0.04)), dashCharges: 2, dashMaxCharges: 2, dashRecharge: 0,
+            shieldReady: false, shieldCd: 0, critHealCounter: 0,
+            dashCd: 0, dashMaxCd: startDashMaxCd, dashCharges: 2, dashMaxCharges: 2, dashRecharge: 0,
             dashTimer: 0, dashDx: 1, dashDy: 0, aimX: 1, aimY: 0,
-            dmgMult: isFairPvp ? 1.0 : (1 + save.meta.dmg * 0.09) * getPrestigeDmgBonus(),
-            haste: 1,
-            speed: isFairPvp ? 245 : 232 * (1 + save.meta.spd * 0.05),
-            magnet: 96 * (1 + save.meta.mag * 0.28),
+            dmgMult: startDmgMult,
+            haste: startHaste,
+            ultCd: 0, ultMaxCd: startUltMaxCd, ultActive: 0, ultTick: 0, ultEvolved: false,
+            speed: startSpeed,
+            magnet: startMagnet,
             xpMult: (1 + save.meta.xp * 0.12) * getPrestigeXpBonus(),
-            critChance: isFairPvp ? 0.08 : 0.07 + save.meta.crit * 0.05,
+            critChance: startCrit,
             armor: 0, regen: 0,
-            weapons: { pulse: 1 }, passives: {},
+            weapons: startWeapons, passives: {},
             cd: { pulse: 0, chain: 0, rail: 0, mine: 0, trail: 0 },
             orbitAngle: 0, trailPoints: []
           },
@@ -3320,6 +3536,11 @@
         eventBanner.classList.remove("active");
         bossBarWrap.classList.remove("active");
         spectatorBar.style.display = "none";
+        if (run.mode !== "ffa") {
+          run.contract = createContract(0);
+          const _sw = WEAPON_DEFS[Object.keys(run.player.weapons)[0]];
+          if (_sw) showToast(`Старт: ${_sw.icon} ${_sw.name} · класс на Ур. 3`, 2600);
+        }
         updateHUD();
         renderWeaponsHUD();
       }
@@ -3327,6 +3548,10 @@
       const bgStars = Array.from({ length: 90 }, () => ({
         x: Math.random() * 2000 - 1000, y: Math.random() * 2000 - 1000,
         s: 0.8 + Math.random() * 1.9, a: 0.14 + Math.random() * 0.45
+      }));
+      const biomeMotes = Array.from({ length: 28 }, () => ({
+        x: Math.random() * 2000 - 1000, y: Math.random() * 2000 - 1000,
+        r: 2 + Math.random() * 3.5, sp: 8 + Math.random() * 16, ph: Math.random() * Math.PI * 2
       }));
 
       const spectatorBar = document.getElementById("spectatorBar") || document.createElement("div");
@@ -3737,8 +3962,10 @@
       function buildUpgradePool() {
         const pool = [];
         const p = run.player;
+        const ownedWeaponCount = Object.keys(p.weapons).length;
         Object.values(WEAPON_DEFS).forEach(w => {
           const cur = p.weapons[w.id] || 0;
+          if (cur === 0 && run.mode !== "ffa" && ownedWeaponCount >= MAX_WEAPON_SLOTS) return;
           if (cur < 5) {
             const isEvo = cur === 4;
             pool.push({
@@ -3771,6 +3998,38 @@
       }
 
       function renderLevelUpCards() {
+        const titleEl = levelUpOverlay.querySelector(".title");
+        const subEl = levelUpOverlay.querySelector(".subtitle");
+        const isClassPick = run && run.mode !== "ffa" && !run.classChosen && run.player.lvl >= 3;
+        if (isClassPick) {
+          run.classPickActive = true;
+          upgradeCards.classList.add("class-mode");
+          if (titleEl) titleEl.textContent = "ВЫБОР КЛАССА!";
+          if (subEl) subEl.textContent = "Выбери класс на весь забег — всё работает автоматически (1–4 или клик)";
+          currentChoices = ARCHETYPES.map(a => ({
+            kind: "class", id: a.id, icon: a.icon, title: a.name, desc: a.desc,
+            lvlText: `Авто: ${a.ultName}`, rarity: "evo"
+          }));
+          upgradeCards.innerHTML = "";
+          currentChoices.forEach((c, idx) => {
+            const btn = document.createElement("button");
+            btn.className = "upg-card evo";
+            btn.innerHTML = `
+              <div class="upg-head"><span>${c.icon}</span><span class="upg-rarity">Класс</span></div>
+              <div class="upg-title">${c.title}</div>
+              <div class="upg-desc">${c.desc}</div>
+              <div class="upg-lvl">[${idx + 1}] ${c.lvlText}</div>`;
+            btn.addEventListener("click", () => applyUpgrade(idx));
+            upgradeCards.appendChild(btn);
+          });
+          rerollBtn.style.display = "none";
+          return;
+        }
+        run.classPickActive = false;
+        upgradeCards.classList.remove("class-mode");
+        if (titleEl) titleEl.textContent = "НОВЫЙ УРОВЕНЬ!";
+        if (subEl) subEl.textContent = "Выбери усиление (1, 2, 3 или клик)";
+        rerollBtn.style.display = "";
         currentChoices = buildUpgradePool();
         upgradeCards.innerHTML = "";
         currentChoices.forEach((c, idx) => {
@@ -3808,6 +4067,23 @@
         const c = currentChoices[idx];
         if (!c || state !== "levelup") return;
         const p = run.player;
+        if (c.kind === "class") {
+          const picked = ARCHETYPES.find(a => a.id === c.id) || ARCHETYPES[0];
+          run.arch = picked;
+          run.classChosen = true;
+          run.classPickActive = false;
+          if (picked.id === "assault") p.haste *= 0.88;
+          if (picked.id === "vortex") p.speed *= 1.12;
+          if (picked.id === "sniper") { p.critChance = Math.min(0.85, p.critChance + 0.12); p.dmgMult += 0.1; }
+          if (picked.id === "demolisher") p.magnet *= 1.22;
+          p.ultCd = 3.0;
+          p.sniperCritCount = 0;
+          burst(p.x, p.y, "#ffd166", 26, 220);
+          showToast(`Класс выбран: ${picked.icon} ${picked.name} (${picked.ultName})`, 2400);
+          renderWeaponsHUD(); updateHUD(); audio.level();
+          renderLevelUpCards();
+          return;
+        }
         if (c.kind === "weapon") { p.weapons[c.id] = (p.weapons[c.id] || 0) + 1; }
         else if (c.kind === "passive") {
           p.passives[c.id] = (p.passives[c.id] || 0) + 1;
@@ -3819,6 +4095,7 @@
           if (c.id === "mag") p.magnet *= 1.4;
           if (c.id === "armor") p.armor = Math.min(0.38, p.armor + 0.07);
           if (c.id === "regen") p.regen = Math.min(4.2, p.regen + 0.85);
+          if (c.id === "shield_proc") { p.shieldReady = true; p.shieldCd = 0; }
         } else if (c.kind === "bonus_dmg") p.dmgMult += 0.08;
         else if (c.kind === "bonus_stars") earnStars(6, true, true);
         else { p.hp = Math.min(p.maxHp, p.hp + 25); p.woundTimer = 0; }
@@ -3842,6 +4119,25 @@
           b.innerHTML = `<span>${d.icon}</span><span class="w-lvl">${lvl >= 5 ? "MAX" : `Ур.${lvl}`}</span>`;
           weaponsRow.appendChild(b);
         });
+        if (run.mode !== "ffa") {
+          const slotBadge = document.createElement("div");
+          slotBadge.className = "w-badge";
+          slotBadge.style.opacity = "0.78";
+          slotBadge.innerHTML = `<span class="w-lvl">Слоты ${Object.keys(run.player.weapons).length}/${MAX_WEAPON_SLOTS}</span>`;
+          weaponsRow.appendChild(slotBadge);
+        }
+        if (synergyRow) {
+          synergyRow.innerHTML = "";
+          if (run.mode !== "ffa") {
+            getActiveSynergies().forEach(sy => {
+              const sb = document.createElement("div");
+              sb.className = "syn-badge";
+              sb.title = sy.desc;
+              sb.textContent = `${sy.icon} ${sy.name}`;
+              synergyRow.appendChild(sb);
+            });
+          }
+        }
       }
 
       function updateHUD() {
@@ -3867,6 +4163,34 @@
         } else overdrivePill.style.display = "none";
 
         woundPill.style.display = p.woundTimer > 0 && p.regen > 0 ? "inline-flex" : "none";
+        if (aegisPill) {
+          if (p.passives.shield_proc) {
+            aegisPill.style.display = "inline-flex";
+            aegisPill.textContent = p.shieldReady ? "🛡️ Эгида готова" : `🛡️ ${Math.ceil(p.shieldCd)}с`;
+            aegisPill.style.opacity = p.shieldReady ? "1" : "0.6";
+          } else {
+            aegisPill.style.display = "none";
+          }
+        }
+        if (envPill) {
+          if (run.mode !== "ffa" && run.activeEnv && ENV_ZONE_DEFS[run.activeEnv]) {
+            const ed = ENV_ZONE_DEFS[run.activeEnv];
+            envPill.style.display = "inline-flex";
+            envPill.textContent = `${ed.label} (${ed.short})`;
+          } else {
+            envPill.style.display = "none";
+          }
+        }
+        if (contractPill) {
+          if (run.mode !== "ffa" && run.contract) {
+            const ct = run.contract;
+            const curP = ct.type === "survive" ? Math.floor(ct.prog) : ct.prog;
+            contractPill.style.display = "inline-flex";
+            contractPill.textContent = `🎯 ${ct.label}: ${Math.min(ct.target, curP)}/${ct.target} (+${ct.reward}★)`;
+          } else {
+            contractPill.style.display = "none";
+          }
+        }
 
         const pipsEl = document.getElementById("dashPips");
         if (pipsEl) {
@@ -3963,9 +4287,67 @@
             e.y += (dy / d) * push;
           }
         }
+        if (p.passives.echo_dash) {
+          const elv = p.passives.echo_dash;
+          const cnt = Math.min(7, 2 + elv);
+          const baseA = Math.atan2(p.dashDy, p.dashDx) + Math.PI;
+          const dmg = 16 + elv * 8;
+          for (let ei = 0; ei < cnt; ei++) {
+            const a = baseA + (ei - (cnt - 1) / 2) * 0.22;
+            run.bullets.push({ x: p.x, y: p.y, vx: Math.cos(a) * 490, vy: Math.sin(a) * 490, r: 5, dmg, pierce: 1, life: 0.72, hitIds: new Set() });
+          }
+        }
+        advanceContract("dash", 1);
         cam.shake = Math.max(cam.shake, 4);
         audio.dash();
         burst(p.x, p.y, getSkin().glow, 16, 200);
+      }
+
+      function fireAutoClassProc() {
+        if (!run || run.mode === "ffa" || !run.classChosen || !run.arch || run.spectating || run.player.hp <= 0) return;
+        const p = run.player;
+        const arch = run.arch;
+        const evo = p.lvl >= 15 || p.ultEvolved;
+        if (arch.id === "assault") {
+          const cnt = evo ? 20 : 12;
+          const dmg = Math.round(22 + p.lvl * 2.5);
+          for (let i = 0; i < cnt; i++) {
+            const a = (i / cnt) * Math.PI * 2 + run.time * 0.3;
+            run.bullets.push({ x: p.x, y: p.y, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, r: 5, dmg, pierce: 2, life: 1.0, hitIds: new Set() });
+          }
+          run.shockwaves.push({ x: p.x, y: p.y, r: 16, maxR: 135, life: 0.28, maxLife: 0.28, color: "#38f9d7" });
+          p.ultCd = p.ultMaxCd || 10;
+        } else if (arch.id === "vortex") {
+          p.ultActive = evo ? 3.8 : 3.0;
+          p.ultTick = 0.25;
+          if (!p.weapons.orbit) p.weapons.orbit = 1;
+          run.shockwaves.push({ x: p.x, y: p.y, r: 16, maxR: 145, life: 0.28, maxLife: 0.28, color: "#72efdd" });
+          p.ultCd = p.ultMaxCd || 10;
+        } else if (arch.id === "demolisher") {
+          const cnt = evo ? 3 : 2;
+          for (let i = 0; i < cnt; i++) {
+            const a = (i / cnt) * Math.PI * 2 + Math.random() * 0.8;
+            const tx = p.x + Math.cos(a) * 115, ty = p.y + Math.sin(a) * 115;
+            run.mines.push({
+              x: p.x, y: p.y, sx: p.x, sy: p.y, tx, ty,
+              t: 0, flight: 0.32 + i * 0.05, z: 0, landed: false,
+              r: evo ? 86 : 68, dmg: Math.round(42 + p.lvl * 6),
+              fuse: 0.7, maxFuse: 0.7, pull: true, mega: evo
+            });
+            if (run.mode === "coop" && ws && ws.readyState === 1) {
+              ws.send(JSON.stringify({
+                type: "coop_fx", kind: "mine",
+                sx: Math.round(p.x), sy: Math.round(p.y),
+                tx: Math.round(tx), ty: Math.round(ty),
+                flight: 0.32 + i * 0.05, r: evo ? 86 : 68,
+                fuse: 0.7, maxFuse: 0.7, mega: evo
+              }));
+            }
+          }
+          p.ultCd = (p.ultMaxCd || 10) * 1.1;
+        } else {
+          p.ultCd = p.ultMaxCd || 10;
+        }
       }
 
       function finishMatch(titleText, subText) {
@@ -3976,7 +4358,8 @@
             updatedAt: Date.now()
           }).catch(() => {});
         }
-        const bonus = run.mode === "ffa" ? Math.round(run.kills * 2) : Math.round(run.wave * 1.5);
+        const anomMult = (run.mode !== "ffa" && run.anomaly) ? (run.anomaly.mult || 1) : 1;
+        const bonus = run.mode === "ffa" ? Math.round(run.kills * 2) : Math.round(run.wave * 1.5 * anomMult);
         earnStars(bonus, true, true);
         syncRunRecords(true);
         liveBoard.classList.remove("active");
@@ -4110,7 +4493,60 @@
         if (e.type === "boss" || e.isBoss) { run.activeBossId = e.id || null; run.activeBossRef = e; }
         const p = run.player;
         const isCrit = Math.random() < p.critChance;
-        let dmg = Math.round(rawDmg * p.dmgMult * (isCrit ? 2 : 1));
+        const critMult = (run.mode !== "ffa" && run.anomaly && run.anomaly.id === "hyper") ? 1.65 : 2;
+        const envDmg = (run.mode !== "ffa" && run.activeEnv === "power") ? 1.25 : 1;
+        let dmg = Math.round(rawDmg * p.dmgMult * envDmg * (isCrit ? critMult : 1));
+        if (run.mode !== "ffa") {
+          advanceContract("hits", 1);
+          if (isCrit) {
+            if (run.classChosen && run.arch && run.arch.id === "sniper") {
+              p.sniperCritCount = (p.sniperCritCount || 0) + 1;
+              if (p.sniperCritCount >= 6) {
+                p.sniperCritCount = 0;
+                const evoS = p.lvl >= 15 || p.ultEvolved;
+                const tS = nearestEnemy(p.x, p.y, 720, true);
+                const baS = tS ? Math.atan2(tS.y - p.y, tS.x - p.x) : Math.atan2(p.aimY, p.aimX);
+                const angs = evoS ? [baS, baS + Math.PI] : [baS];
+                const bd = Math.round(55 + p.lvl * 8);
+                angs.forEach(a => {
+                  const x2 = p.x + Math.cos(a) * 760, y2 = p.y + Math.sin(a) * 760;
+                  run.beams.push({ x1: p.x, y1: p.y, x2, y2, color: "#ffd166", width: 10, life: 0.24, maxLife: 0.24 });
+                  if (run.mode === "coop" && ws && ws.readyState === 1) {
+                    ws.send(JSON.stringify({ type: "coop_fx", kind: "beam", x1: Math.round(p.x), y1: Math.round(p.y), x2: Math.round(x2), y2: Math.round(y2), color: "#ffd166", width: 10, life: 0.24 }));
+                  }
+                  const dx = Math.cos(a), dy = Math.sin(a);
+                  const beamDmg = Math.round(bd * p.dmgMult * envDmg);
+                  for (const en of run.enemies) {
+                    if (en === e || en.hp <= 0) continue;
+                    const vx = en.x - p.x, vy = en.y - p.y, proj = vx * dx + vy * dy;
+                    if (proj >= 0 && proj <= 760 && Math.abs(vx * -dy + vy * dx) <= en.r + 18) {
+                      en.flash = 0.08;
+                      addText(en.x, en.y - en.r - 4, `${beamDmg}`, "#ffd166");
+                      if (run.mode === "coop" && !isRoomHost()) {
+                        if (en.id && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_dmg", eid: en.id, dmg: beamDmg }));
+                      } else {
+                        en.hp -= beamDmg;
+                        if (en.hp <= 0) killEnemy(en);
+                      }
+                    }
+                  }
+                });
+              }
+            }
+            advanceContract("crits", 1);
+            if (p.passives.lifesteal) {
+              p.critHealCounter = (p.critHealCounter || 0) + 1;
+              if (p.critHealCounter >= 8) {
+                p.critHealCounter = 0;
+                const healAmt = 1 + p.passives.lifesteal;
+                if (p.hp < p.maxHp && !run.spectating) {
+                  p.hp = Math.min(p.maxHp, p.hp + healAmt);
+                  addText(p.x, p.y - 26, `+${healAmt} HP`, "#4ade80");
+                }
+              }
+            }
+          }
+        }
         // In Coop, only the host is authoritative for enemy HP, kills, and gem drops.
         // Non-hosts show visual hit feedback and forward damage to the host to prevent ghost kills & infinite XP!
         if (run.mode === "coop" && !isRoomHost()) {
@@ -4426,7 +4862,18 @@
       function hitPlayer(rawDmg, attackerName = "", attackerId = "") {
         const p = run.player;
         if (p.invuln > 0 || run.spectating || (run.mode === "coop" && state === "levelup")) return;
-        const dmg = Math.max(5, Math.round(rawDmg * (1 - p.armor)));
+        if (p.passives.shield_proc && p.shieldReady) {
+          p.shieldReady = false;
+          p.shieldCd = Math.max(9, 19 - p.passives.shield_proc * 2);
+          p.invuln = 0.55;
+          audio.shield();
+          burst(p.x, p.y, "#38bdf8", 16, 175);
+          addText(p.x, p.y - 24, "ЭГИДА!", "#7dd3fc", true);
+          return;
+        }
+        if (run.contract && run.contract.type === "survive") run.contract.prog = 0;
+        const glassMult = (run.mode !== "ffa" && run.anomaly && run.anomaly.id === "glass") ? 1.25 : 1;
+        const dmg = Math.max(5, Math.round(rawDmg * (1 - p.armor) * glassMult));
         run.lastHit = { source: attackerName || "Неизвестный удар", dmg };
         p.hp -= dmg; p.invuln = 0.28; p.woundTimer = 3.8;
         cam.shake = Math.max(cam.shake, 9); audio.hurt();
@@ -4661,7 +5108,10 @@
           p.dashTimer -= dt; p.vx = p.dashDx * p.speed * 3.45; p.vy = p.dashDy * p.speed * 3.45;
           if (run.afterimages.length < 24) run.afterimages.push({ x: p.x, y: p.y, r: p.r, life: 0.24, maxLife: 0.24, color: getSkin().glow });
           if (p.weapons.trail) run.pools.push({ x: p.x, y: p.y, r: 24 + p.weapons.trail * 6, dmg: 14 + p.weapons.trail * 5, life: 2.2, tick: 0 });
-        } else { p.vx = ix * p.speed; p.vy = iy * p.speed; }
+        } else {
+          const envSpd = (run.mode !== "ffa" && run.activeEnv === "speed") ? 1.28 : 1;
+          p.vx = ix * p.speed * envSpd; p.vy = iy * p.speed * envSpd;
+        }
         p.x += p.vx * dt; p.y += p.vy * dt;
 
         // Keep inside arena bounds in FFA
@@ -4691,7 +5141,8 @@
         if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 32);
 
         if (p.woundTimer > 0) p.woundTimer = Math.max(0, p.woundTimer - dt);
-        if (!run.spectating && p.hp > 0 && p.regen > 0) p.hp = Math.min(p.maxHp, p.hp + p.regen * run.diff.regenMult * (p.woundTimer > 0 ? 0.45 : 1) * dt);
+        const greedRegenMult = (run.mode !== "ffa" && run.anomaly && run.anomaly.id === "greed") ? 0.65 : 1;
+        if (!run.spectating && p.hp > 0 && p.regen > 0) p.hp = Math.min(p.maxHp, p.hp + p.regen * run.diff.regenMult * greedRegenMult * (p.woundTimer > 0 ? 0.45 : 1) * dt);
         if (p.invuln > 0) p.invuln -= dt;
         if (p.dashCharges < p.dashMaxCharges) {
           p.dashRecharge += dt;
@@ -4703,7 +5154,82 @@
           sw.r = sw.maxR * (1 - sw.life / sw.maxLife);
           if (sw.life <= 0) run.shockwaves.splice(i, 1);
         }
-        if (run.comboTimer > 0) { run.comboTimer -= dt; if (run.comboTimer <= 0) run.combo = 0; }
+        if (run.mode !== "ffa" && !run.spectating && p.hp > 0) {
+          // Spawn & update interactive biome environment zones
+          if (!run.envZones) run.envZones = [];
+          run.envTimer = (run.envTimer || 0) - dt;
+          if (run.envTimer <= 0 && run.envZones.length < 3) {
+            const types = ["speed", "power", "heal"];
+            const kind = types[Math.floor(Math.random() * types.length)];
+            const a = Math.random() * Math.PI * 2;
+            const dist = 140 + Math.random() * 190;
+            run.envZones.push({ kind, x: p.x + Math.cos(a) * dist, y: p.y + Math.sin(a) * dist, r: 84, life: 16, maxLife: 16 });
+            run.envTimer = 9 + Math.random() * 5;
+          }
+          let curEnv = null;
+          for (let ei = run.envZones.length - 1; ei >= 0; ei--) {
+            const ez = run.envZones[ei];
+            ez.life -= dt;
+            if (ez.life <= 0) { run.envZones.splice(ei, 1); continue; }
+            if (!curEnv && Math.hypot(p.x - ez.x, p.y - ez.y) <= ez.r) curEnv = ez.kind;
+          }
+          run.activeEnv = curEnv;
+          if (curEnv === "speed" && p.dashCharges < p.dashMaxCharges) {
+            p.dashRecharge += dt * 0.4;
+          } else if (curEnv === "heal") {
+            p.hp = Math.min(p.maxHp, p.hp + 2.5 * dt);
+          }
+          if (run.classChosen && run.arch && run.arch.id !== "sniper") {
+            if (p.ultCd > 0) p.ultCd = Math.max(0, p.ultCd - dt);
+            else fireAutoClassProc();
+          }
+          if (!p.ultEvolved && run.classChosen && run.arch && p.lvl >= 15) {
+            p.ultEvolved = true;
+            burst(p.x, p.y, "#38f9d7", 28, 230);
+            showToast(`ПРОРЫВ УР.15! Класс «${run.arch.name}» усилен!`, 3000);
+            audio.level();
+          }
+          if (p.ultActive > 0) {
+            p.ultActive = Math.max(0, p.ultActive - dt);
+            if (run.arch && run.arch.id === "vortex" && p.ultEvolved) {
+              p.ultTick -= dt;
+              if (p.ultTick <= 0) {
+                p.ultTick = 1.0;
+                run.shockwaves.push({ x: p.x, y: p.y, r: 22, maxR: 185, life: 0.3, maxLife: 0.3, color: "#38f9d7" });
+                for (const e of run.enemies) {
+                  if (Math.hypot(e.x - p.x, e.y - p.y) <= 185) damageEnemy(e, 34 + p.lvl * 4);
+                }
+              }
+            }
+          }
+        }
+        if (p.passives.shield_proc && !p.shieldReady && !run.spectating && p.hp > 0) {
+          p.shieldCd -= dt;
+          if (p.shieldCd <= 0) { p.shieldCd = 0; p.shieldReady = true; audio.shield(); }
+        }
+        if (run.comboTimer > 0) { run.comboTimer -= dt; if (run.comboTimer <= 0) { run.combo = 0; run.comboMilestone = 0; } }
+        if (run.combo <= 0) run.comboMilestone = 0;
+        if (run.mode !== "ffa" && !run.spectating && p.hp > 0) {
+          if (run.contract && run.contract.type === "survive") advanceContract("survive", dt);
+          if (run.combo >= 10) advanceContract("combo", run.combo);
+          const ms = run.comboMilestone || 0;
+          if (run.combo >= 50 && ms < 50) {
+            run.comboMilestone = 50; run.overdriveTimer = Math.max(run.overdriveTimer, 5);
+            p.hp = Math.min(p.maxHp, p.hp + 18);
+            run.shockwaves.push({ x: p.x, y: p.y, r: 20, maxR: 220, life: 0.38, maxLife: 0.38, color: "#ffd166" });
+            showToast("КОМБО 50! +18 HP · ПЕРЕГРУЗКА!", 2200); audio.boom();
+          } else if (run.combo >= 30 && ms < 30) {
+            run.comboMilestone = 30; run.overdriveTimer = Math.max(run.overdriveTimer, 4);
+            p.hp = Math.min(p.maxHp, p.hp + 12);
+            run.shockwaves.push({ x: p.x, y: p.y, r: 18, maxR: 175, life: 0.32, maxLife: 0.32, color: "#c084fc" });
+            showToast("КОМБО 30! +12 HP · ПЕРЕГРУЗКА!", 2000); audio.level();
+          } else if (run.combo >= 15 && ms < 15) {
+            run.comboMilestone = 15; run.overdriveTimer = Math.max(run.overdriveTimer, 3);
+            p.hp = Math.min(p.maxHp, p.hp + 8);
+            run.shockwaves.push({ x: p.x, y: p.y, r: 16, maxR: 140, life: 0.28, maxLife: 0.28, color: "#38f9d7" });
+            showToast("КОМБО 15! +8 HP · РЫВОК СИЛЫ!", 1800); audio.pickup();
+          }
+        }
         if (run.overdriveTimer > 0) run.overdriveTimer = Math.max(0, run.overdriveTimer - dt);
 
         // PvE systems (Solo + Coop)
@@ -4803,11 +5329,18 @@
               for (let i = 0; i < cnt; i++) {
                 const a = ba + (cnt === 1 ? 0 : (i - (cnt - 1) / 2) * 0.13);
                 const vx = Math.cos(a) * 590, vy = Math.sin(a) * 590;
-                run.bullets.push({ x: p.x, y: p.y, vx, vy, r: 5, dmg: 18 + lv * 7, pierce: lv >= 5 ? 3 : lv >= 4 ? 2 : 1, life: 1.2, hitIds: new Set() });
+                const pDmg = Math.round((18 + lv * 7) * (hasSynergy("storm_plasma") ? 1.25 : 1));
+                run.bullets.push({ x: p.x, y: p.y, vx, vy, r: 5, dmg: pDmg, pierce: lv >= 5 ? 3 : lv >= 4 ? 2 : 1, life: 1.2, hitIds: new Set() });
                 _volley.push({ vx: Math.round(vx), vy: Math.round(vy) });
               }
               if (ws && ws.readyState === 1 && _volley.length) {
                 ws.send(JSON.stringify({ type: "shoot", x: p.x, y: p.y, vx: _volley[0].vx, vy: _volley[0].vy, shots: _volley, dmg: Math.round((18 + lv * 7) * p.dmgMult * 0.65), color: getSkin().glow }));
+              }
+              if (hasSynergy("storm_plasma") && Math.random() < 0.22 && t && t.hp !== undefined) {
+                run.beams.push({ x1: p.x, y1: p.y, x2: t.x, y2: t.y, color: "#72efdd", width: 2.5, life: 0.12 });
+                if (t === run.comet) damageComet(14 + lv * 4);
+                else if (t.kind === "crystal") damageCrystal(t, 14 + lv * 4);
+                else damageEnemy(t, 14 + lv * 4, 0, 0, true);
               }
               audio.shoot();
               p.cd.pulse = Math.max(0.16, 0.48 * Math.pow(0.89, lv - 1)) * effHaste;
@@ -4817,9 +5350,12 @@
 
         // Orbit, Chain, Rail, Mine, Trail (PvE)
         if (p.weapons.orbit) {
-          const lv = p.weapons.orbit, count = lv >= 5 ? 5 : lv >= 4 ? 4 : lv >= 2 ? 3 : 2, rad = 66 + lv * 9;
-          const blockR = 16 + lv * 1.5;
-          p.orbitAngle += dt * (3.2 + lv * 0.55);
+          const lv = p.weapons.orbit, count = lv >= 5 ? 5 : lv >= 4 ? 4 : lv >= 2 ? 3 : 2;
+          const vortexUlt = run.arch && run.arch.id === "vortex" && p.ultActive > 0;
+          const rad = (66 + lv * 9) * (vortexUlt ? 1.75 : 1);
+          const blockR = (16 + lv * 1.5) * (vortexUlt ? 1.45 : 1);
+          const blazeSyn = hasSynergy("blaze_vortex");
+          p.orbitAngle += dt * (3.2 + lv * 0.55) * (blazeSyn ? 1.3 : 1) * (vortexUlt ? 2.1 : 1);
           for (let i = 0; i < count; i++) {
             const a = p.orbitAngle + (i / count) * Math.PI * 2, ox = p.x + Math.cos(a) * rad, oy = p.y + Math.sin(a) * rad;
             for (let bi = run.eBullets.length - 1; bi >= 0; bi--) {
@@ -4830,7 +5366,7 @@
                 run.eBullets.splice(bi, 1);
               }
             }
-            for (const e of run.enemies) if (!e.orbitCd && Math.hypot(e.x - ox, e.y - oy) < e.r + 14) { e.orbitCd = 0.28; damageEnemy(e, 16 + lv * 8); }
+            for (const e of run.enemies) if (!e.orbitCd && Math.hypot(e.x - ox, e.y - oy) < e.r + 14) { e.orbitCd = 0.28; damageEnemy(e, Math.round((16 + lv * 8) * (blazeSyn ? 1.25 : 1))); }
             if (run.comet && (!run.comet.orbitCd) && Math.hypot(run.comet.x - ox, run.comet.y - oy) < run.comet.r + 14) { run.comet.orbitCd = 0.28; damageComet(16 + lv * 8); }
             for (let pi = run.props.length - 1; pi >= 0; pi--) {
               const pr = run.props[pi];
@@ -5171,9 +5707,10 @@
             continue;
           }
           m.fuse -= dt;
+          const singSyn = hasSynergy("singularity_rail");
           if (m.pull) {
-            const pullStrength = m.mega ? 195 : 115;
-            const pullRange = m.r * (m.mega ? 1.45 : 1.2);
+            const pullStrength = (m.mega ? 195 : 115) * (singSyn ? 1.35 : 1);
+            const pullRange = m.r * (m.mega ? 1.45 : 1.2) * (singSyn ? 1.25 : 1);
             for (const e of run.enemies) {
               if (e.type === "boss" || e.hp <= 0) continue;
               const dx = m.x - e.x, dy = m.y - e.y, d = Math.hypot(dx, dy) || 1;
@@ -5189,7 +5726,8 @@
             run.shockwaves.push({ x: m.x, y: m.y, r: 12, maxR: m.r, life: 0.28, maxLife: 0.28, color: m.mega ? "#b388ff" : "#ff9f1c" });
             burst(m.x, m.y, m.mega ? "#b388ff" : "#ff9f1c", m.mega ? 30 : 22, m.mega ? 270 : 220);
             if (!m.visualOnly) {
-              for (const e of run.enemies) if (Math.hypot(e.x - m.x, e.y - m.y) <= m.r + e.r) damageEnemy(e, m.dmg);
+              const mDmg = Math.round(m.dmg * (singSyn ? 1.35 : 1));
+              for (const e of run.enemies) if (Math.hypot(e.x - m.x, e.y - m.y) <= m.r + e.r) damageEnemy(e, mDmg);
               if (run.comet && Math.hypot(run.comet.x - m.x, run.comet.y - m.y) <= m.r + run.comet.r) damageComet(m.dmg);
               for (let pi = run.props.length - 1; pi >= 0; pi--) {
                 const pr = run.props[pi];
@@ -5542,6 +6080,36 @@
           ctx.restore();
         }
 
+        // Floating parallax biome motes (deep atmosphere)
+        if (run.mode !== "ffa") {
+          for (const mt of biomeMotes) {
+            const mx = ((mt.x + Math.sin(run.time * 0.35 + mt.ph) * 28 - cam.x * 0.38) % (halfW * 2.4) + halfW * 2.4) % (halfW * 2.4) - halfW * 1.2 + cam.x;
+            const my = ((mt.y + run.time * mt.sp - cam.y * 0.38) % (halfH * 2.4) + halfH * 2.4) % (halfH * 2.4) - halfH * 1.2 + cam.y;
+            ctx.fillStyle = `rgba(${biome.star},${0.08 + 0.08 * Math.sin(run.time * 1.6 + mt.ph)})`;
+            ctx.beginPath(); ctx.arc(mx, my, mt.r, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+
+        // Interactive Biome Environment Zones
+        if (run.mode !== "ffa" && run.envZones) {
+          for (const ez of run.envZones) {
+            const def = ENV_ZONE_DEFS[ez.kind];
+            if (!def) continue;
+            const alpha = ez.life < 3 ? Math.max(0, ez.life / 3) : 1;
+            const pulse = 1 + Math.sin(run.time * 3.2) * 0.04;
+            ctx.save(); ctx.translate(ez.x, ez.y); ctx.globalAlpha = alpha;
+            ctx.fillStyle = def.fill;
+            ctx.beginPath(); ctx.arc(0, 0, ez.r * pulse, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = def.stroke; ctx.lineWidth = 2;
+            ctx.setLineDash([8, 6]);
+            ctx.beginPath(); ctx.arc(0, 0, ez.r, run.time * 0.4, run.time * 0.4 + Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = def.color; ctx.font = "800 10.5px Inter, sans-serif"; ctx.textAlign = "center";
+            ctx.fillText(def.short, 0, -ez.r - 6);
+            ctx.restore();
+          }
+        }
+
         // Interactive World Props
         for (const pr of run.props) {
           ctx.save(); ctx.translate(pr.x, pr.y);
@@ -5848,6 +6416,10 @@
         if (!run.spectating) {
         ctx.save(); ctx.translate(p.x, p.y);
         if (save.prestige > 0) { ctx.strokeStyle = "rgba(255,209,102,0.55)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, p.r + 9, 0, Math.PI * 2); ctx.stroke(); }
+        if (p.passives.shield_proc && p.shieldReady) {
+          ctx.strokeStyle = "rgba(125,211,252,0.8)"; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(0, 0, p.r + 13 + Math.sin(run.time * 6) * 1.5, 0, Math.PI * 2); ctx.stroke();
+        }
         if (p.invuln > 0 && Math.floor(p.invuln * 20) % 2 === 0) ctx.globalAlpha = 0.45;
         if (skin.id === "eclipse") {
           drawEclipseDisk(ctx, p.r, run.time);
@@ -5861,7 +6433,9 @@
 
         // Orbit blades (shielding blades that block enemy shots)
         if (p.weapons.orbit) {
-          const lv = p.weapons.orbit, count = lv >= 5 ? 5 : lv >= 4 ? 4 : lv >= 2 ? 3 : 2, rad = 66 + lv * 9;
+          const lv = p.weapons.orbit, count = lv >= 5 ? 5 : lv >= 4 ? 4 : lv >= 2 ? 3 : 2;
+          const vortexUlt = run.arch && run.arch.id === "vortex" && p.ultActive > 0;
+          const rad = (66 + lv * 9) * (vortexUlt ? 1.75 : 1);
           const br = 9 + Math.min(4, lv * 0.8);
           for (let i = 0; i < count; i++) {
             const a = p.orbitAngle + (i / count) * Math.PI * 2;
@@ -6022,7 +6596,8 @@
           if (e.code === "Digit1") applyUpgrade(0);
           else if (e.code === "Digit2") applyUpgrade(1);
           else if (e.code === "Digit3") applyUpgrade(2);
-          else if (e.code === "KeyR") rerollUpgrades();
+          else if (e.code === "Digit4" && run && run.classPickActive) applyUpgrade(3);
+          else if (e.code === "KeyR" && !(run && run.classPickActive)) rerollUpgrades();
         }
       });
       window.addEventListener("keyup", (e) => keys.delete(e.code));
