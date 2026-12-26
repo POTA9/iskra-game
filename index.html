@@ -943,6 +943,7 @@
       ];
       const ANOMALIES = [
         { id: "none", name: "Нет", mult: 1.0, badge: "×1.0 ★", desc: "Классический забег без штрафов." },
+        { id: "random", name: "Случайная", mult: 1.05, badge: "🎲 +5% ★", desc: "Случайная аномалия на старте (+5% к её награде ★)." },
         { id: "overheat", name: "Перегрев", mult: 1.25, badge: "+25% ★", desc: "Перезарядка и авто-умения −18% кд, но −15% макс. HP." },
         { id: "glass", name: "Стекло", mult: 1.35, badge: "+35% ★", desc: "+30% урона, но входящий урон по тебе +25%." },
         { id: "hyper", name: "Гипер", mult: 1.2, badge: "+20% ★", desc: "+18% скорости и рывок быстрее на 20%, криты ×1.65." },
@@ -1791,6 +1792,13 @@
           x: w.beacon.x, y: w.beacon.y, r: w.beacon.r || 68,
           progress: w.beacon.p || 0, life: w.beacon.l || 10
         } : null;
+        if (Array.isArray(w.envZones)) {
+          run.envZones = w.envZones.map(ez => ({
+            kind: ez.k || "speed", x: ez.x, y: ez.y, r: ez.r || 84,
+            life: typeof ez.l === "number" ? ez.l : 10,
+            maxLife: typeof ez.ml === "number" ? ez.ml : 16
+          }));
+        }
         if (w.activeEvent) {
           const prevType = run.activeEvent ? run.activeEvent.type : "";
           run.activeEvent = {
@@ -3490,7 +3498,14 @@
         const isFairPvp = mode === "ffa" && fairPlay;
         const isBR = mode === "ffa" && pvpFormat === "br";
         const arch = null;
-        const anomaly = (mode !== "ffa") ? getAnomaly() : ANOMALIES[0];
+        let anomaly = (mode !== "ffa") ? getAnomaly() : ANOMALIES[0];
+        let _anomWasRandom = false;
+        if (mode !== "ffa" && anomaly.id === "random") {
+          const _poolA = ANOMALIES.filter(a => a.id !== "none" && a.id !== "random");
+          const _pickedA = _poolA[Math.floor(Math.random() * _poolA.length)] || ANOMALIES[0];
+          anomaly = { ..._pickedA, mult: Math.round((_pickedA.mult + 0.05) * 100) / 100, fromRandom: true };
+          _anomWasRandom = true;
+        }
         let maxHp = isFairPvp ? 120 : (95 + save.meta.hp * 15);
         if (mode !== "ffa" && anomaly.id === "overheat") maxHp = Math.max(55, Math.round(maxHp * 0.85));
         let startDashMaxCd = isFairPvp ? 2.2 : Math.max(1.6, 2.5 * (1 - save.meta.spd * 0.04));
@@ -3551,7 +3566,8 @@
         if (run.mode !== "ffa") {
           run.contract = createContract(0);
           const _sw = WEAPON_DEFS[Object.keys(run.player.weapons)[0]];
-          if (_sw) showToast(`Старт: ${_sw.icon} ${_sw.name} · класс на Ур. 3`, 2600);
+          const _anomTxt = _anomWasRandom ? ` · 🎲 ${anomaly.name}` : (anomaly.id !== "none" ? ` · ${anomaly.name}` : "");
+          if (_sw) showToast(`Старт: ${_sw.icon} ${_sw.name}${_anomTxt} · класс на Ур. 3`, 2900);
         }
         updateHUD();
         renderWeaponsHUD();
@@ -5074,6 +5090,10 @@
                   p: Math.round((run.beacon.progress || 0) * 100) / 100,
                   l: Math.round((run.beacon.life || 10) * 10) / 10
                 } : null,
+                envZones: (run.envZones || []).slice(0, 4).map(ez => ({
+                  k: ez.kind, x: Math.round(ez.x), y: Math.round(ez.y), r: ez.r || 84,
+                  l: Math.round((ez.life || 0) * 10) / 10, ml: Math.round((ez.maxLife || 16) * 10) / 10
+                })),
                 activeEvent: run.activeEvent ? {
                   t: run.activeEvent.type, tm: Math.round((run.activeEvent.timer || 0) * 10) / 10,
                   lb: run.activeEvent.label || ""
@@ -5167,16 +5187,19 @@
           if (sw.life <= 0) run.shockwaves.splice(i, 1);
         }
         if (run.mode !== "ffa" && !run.spectating && p.hp > 0) {
-          // Spawn & update interactive biome environment zones
+          // Spawn & update interactive biome environment zones (shared in Coop via host)
           if (!run.envZones) run.envZones = [];
-          run.envTimer = (run.envTimer || 0) - dt;
-          if (run.envTimer <= 0 && run.envZones.length < 3) {
-            const types = ["speed", "power", "heal"];
-            const kind = types[Math.floor(Math.random() * types.length)];
-            const a = Math.random() * Math.PI * 2;
-            const dist = 140 + Math.random() * 190;
-            run.envZones.push({ kind, x: p.x + Math.cos(a) * dist, y: p.y + Math.sin(a) * dist, r: 84, life: 16, maxLife: 16 });
-            run.envTimer = 9 + Math.random() * 5;
+          if (!(run.mode === "coop" && !isRoomHost())) {
+            run.envTimer = (run.envTimer || 0) - dt;
+            if (run.envTimer <= 0 && run.envZones.length < 3) {
+              const types = ["speed", "power", "heal"];
+              const kind = types[Math.floor(Math.random() * types.length)];
+              const a = Math.random() * Math.PI * 2;
+              const dist = 140 + Math.random() * 190;
+              const _ancZ = pickLivingCoopAnchor();
+              run.envZones.push({ kind, x: _ancZ.x + Math.cos(a) * dist, y: _ancZ.y + Math.sin(a) * dist, r: 84, life: 16, maxLife: 16 });
+              run.envTimer = 9 + Math.random() * 5;
+            }
           }
           let curEnv = null;
           for (let ei = run.envZones.length - 1; ei >= 0; ei--) {
