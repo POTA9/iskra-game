@@ -6420,6 +6420,35 @@
             ctx.closePath();
           };
           if (e.type === "boss") {
+            if (e.bossDef) {
+              const _bId = e.bossDef.id;
+              const _bRange = _bId === "gauss" ? 760
+                : _bId === "mirror" ? 620
+                : _bId === "pulsar" ? 520
+                : _bId === "voltar" ? 450
+                : _bId === "abyss" ? 380
+                : _bId === "blade_lord" ? 240
+                : _bId === "ignis" ? 180
+                : 360;
+              ctx.save();
+              ctx.globalAlpha = 0.24;
+              ctx.strokeStyle = e.bossDef.color || "#ff4d6d";
+              ctx.lineWidth = 1.5;
+              ctx.setLineDash([10, 10]);
+              ctx.beginPath(); ctx.arc(0, 0, _bRange, 0, Math.PI * 2); ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.restore();
+              if (_bId === "blade_lord") {
+                const _bRad = 68 + Math.sin(run.time * 2.2) * 14;
+                for (let _bk = 0; _bk < 5; _bk++) {
+                  const _ba = run.time * 2.8 + (_bk / 5) * Math.PI * 2;
+                  ctx.save();
+                  ctx.fillStyle = "#22d3ee"; ctx.shadowColor = "#22d3ee"; ctx.shadowBlur = 10;
+                  ctx.beginPath(); ctx.arc(Math.cos(_ba) * _bRad, Math.sin(_ba) * _bRad, 7, 0, Math.PI * 2); ctx.fill();
+                  ctx.restore();
+                }
+              }
+            }
             if (e.bossDef && e.bossDef.id === "mirror") {
               _poly(8, _er, run.time * 0.9); ctx.fill();
               ctx.strokeStyle = "#38f9d7"; ctx.lineWidth = 2.5;
@@ -6553,6 +6582,22 @@
         if (!run.spectating) {
         ctx.save(); ctx.translate(p.x, p.y);
         if (save.prestige > 0) { ctx.strokeStyle = "rgba(255,209,102,0.55)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, p.r + 9, 0, Math.PI * 2); ctx.stroke(); }
+        // Dashed attack range indicator for player (max range of active weapons)
+        let _pRange = 0;
+        if (p.weapons.pulse || p.weapons.rail) _pRange = 650;
+        else if (p.weapons.mine) _pRange = 520;
+        else if (p.weapons.chain) _pRange = 450;
+        else if (p.weapons.orbit) _pRange = 66 + p.weapons.orbit * 9;
+        else if (p.weapons.trail) _pRange = 95;
+        if (_pRange > 0) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(56,249,215,0.16)";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([8, 10]);
+          ctx.beginPath(); ctx.arc(0, 0, _pRange, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
         if (p.passives.shield_proc && p.shieldReady) {
           ctx.strokeStyle = "rgba(125,211,252,0.8)"; ctx.lineWidth = 2.5;
           ctx.beginPath(); ctx.arc(0, 0, p.r + 13 + Math.sin(run.time * 6) * 1.5, 0, Math.PI * 2); ctx.stroke();
