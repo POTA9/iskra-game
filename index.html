@@ -1750,18 +1750,27 @@
         if (!save.achStats.weaponEnemies) save.achStats.weaponEnemies = {};
         if (!save.achStats.weaponBosses) save.achStats.weaponBosses = {};
         const _validSk = new Set(SKINS.map(x => x.id));
+        const _validAch = new Set(ACHIEVEMENTS.map(x => x.id));
         const _rawSk = Array.isArray(save.unlockedSkins)
           ? save.unlockedSkins
           : (save.unlockedSkins && typeof save.unlockedSkins === "object" ? Object.values(save.unlockedSkins) : []);
         const _cleanSk = new Set(["cyan"]);
+        const _cleanAch = new Set(save.achievements.filter(id => typeof id === "string" && _validAch.has(id)));
+        // 1) If a skin was already unlocked/bought -> mark its achievement completed
         for (const id of _rawSk) {
-          if (typeof id === "string" && _validSk.has(id)) _cleanSk.add(id);
+          if (typeof id === "string" && _validSk.has(id)) {
+            _cleanSk.add(id);
+            const _a = ACHIEVEMENTS.find(x => x.skin === id);
+            if (_a) _cleanAch.add(_a.id);
+          }
         }
-        for (const aid of save.achievements) {
+        // 2) If an achievement is completed -> ensure its skin is unlocked
+        for (const aid of _cleanAch) {
           const _a = ACHIEVEMENTS.find(x => x.id === aid);
           if (_a && _a.skin && _validSk.has(_a.skin)) _cleanSk.add(_a.skin);
         }
         save.unlockedSkins = [..._cleanSk];
+        save.achievements = [..._cleanAch];
         if (!save.skin || typeof save.skin !== "string" || !_validSk.has(save.skin) || !save.unlockedSkins.includes(save.skin)) {
           save.skin = "cyan";
         }
