@@ -1403,7 +1403,9 @@
         const s = raw && typeof raw === "object" ? raw : {};
         const stRaw = (s.achStats && typeof s.achStats === "object") ? s.achStats : {};
         const achs = Array.isArray(s.achievements) ? [...new Set(s.achievements.filter(x => typeof x === "string"))] : [];
-        const skins = Array.isArray(s.unlockedSkins) ? [...new Set(["cyan", ...s.unlockedSkins])] : ["cyan"];
+        const _validSkinIds = new Set(SKINS.map(x => x.id));
+        const _rawSkins = Array.isArray(s.unlockedSkins) ? s.unlockedSkins : (s.unlockedSkins && typeof s.unlockedSkins === "object" ? Object.values(s.unlockedSkins) : []);
+        const skins = [...new Set(["cyan", ..._rawSkins.filter(id => typeof id === "string" && _validSkinIds.has(id))])];
         // Ensure every unlocked achievement also grants its skin
         achs.forEach(aid => {
           const ad = ACHIEVEMENTS.find(a => a.id === aid);
@@ -1665,11 +1667,13 @@
                   save.meta = remoteSave.meta;
                   save.skin = remoteSave.skin;
                   save.unlockedSkins = remoteSave.unlockedSkins;
+                  ensureAchState();
                   save.muted = remoteSave.muted;
                   save.difficulty = remoteSave.difficulty;
                 }
               } else {
                 save = remoteSave;
+                ensureAchState();
                 save.prestige = Math.max(save.prestige, Number(data.prestige) || 0);
                 save.bestWave = Math.max(save.bestWave, Number(data.bestWave) || 1);
                 save.bestKills = Math.max(save.bestKills, Number(data.bestKills) || 0);
@@ -1737,7 +1741,7 @@
       function getPrestigeXpBonus() { return 1; }
 
       function ensureAchState() {
-        if (!Array.isArray(save.achievements)) save.achievements = [];
+        if (!Array.isArray(save.achievements)) save.achievements = (save.achievements && typeof save.achievements === "object") ? Object.values(save.achievements).filter(x => typeof x === "string") : [];
         if (!save.achStats || typeof save.achStats !== "object") save.achStats = DEFAULT_ACH_STATS();
         if (!save.achStats.enemyTypes) save.achStats.enemyTypes = {};
         if (!save.achStats.bossTypes) save.achStats.bossTypes = {};
@@ -1745,7 +1749,22 @@
         if (!save.achStats.synergies) save.achStats.synergies = {};
         if (!save.achStats.weaponEnemies) save.achStats.weaponEnemies = {};
         if (!save.achStats.weaponBosses) save.achStats.weaponBosses = {};
-        if (!Array.isArray(save.unlockedSkins)) save.unlockedSkins = ["cyan"];
+        const _validSk = new Set(SKINS.map(x => x.id));
+        const _rawSk = Array.isArray(save.unlockedSkins)
+          ? save.unlockedSkins
+          : (save.unlockedSkins && typeof save.unlockedSkins === "object" ? Object.values(save.unlockedSkins) : []);
+        const _cleanSk = new Set(["cyan"]);
+        for (const id of _rawSk) {
+          if (typeof id === "string" && _validSk.has(id)) _cleanSk.add(id);
+        }
+        for (const aid of save.achievements) {
+          const _a = ACHIEVEMENTS.find(x => x.id === aid);
+          if (_a && _a.skin && _validSk.has(_a.skin)) _cleanSk.add(_a.skin);
+        }
+        save.unlockedSkins = [..._cleanSk];
+        if (!save.skin || typeof save.skin !== "string" || !_validSk.has(save.skin) || !save.unlockedSkins.includes(save.skin)) {
+          save.skin = "cyan";
+        }
       }
       function unlockAchievement(id) {
         ensureAchState();
@@ -1789,7 +1808,7 @@
         return DIFFICULTIES.find(d => d.id === id) || DIFFICULTIES[0];
       }
       function getSkin() {
-        return SKINS.find(s => s.id === save.skin) || SKINS[0];
+        return SKINS.find(s => s.id === (save && save.skin)) || SKINS[0];
       }
       function calcXpNeed(lvl) {
         if (lvl < 4) return Math.round(28 + (lvl - 1) * 32);
