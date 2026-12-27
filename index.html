@@ -943,6 +943,7 @@
         { id: "two_syn",      name: "Двойное ядро",      icon: "💫", rarity: "rare",   skin: "indigo",      desc: "Собери 2 синергии за один забег.",                     prog: st => [st.maxSynsRun || 0, 2] },
         { id: "vet_w10",      name: "Ветеран арены",     icon: "🔷", rarity: "rare",   skin: "sapphire",    desc: "Дойди до 10-й волны на сложности «Ветеран».",          prog: st => [st.vetW10 ? 1 : 0, 1] },
         { id: "pvp_win",      name: "Дуэлянт",           icon: "⚔️", rarity: "rare",   skin: "scarlet",     desc: "Одержи 1 победу в PvP.",                               prog: st => [save.pvpWins || 0, 1] },
+        { id: "contract_15",  name: "Наёмник",           icon: "📜", rarity: "rare",   skin: "brass",       desc: "Выполни 15 контрактов суммарно.",                      prog: st => [st.contractsDone || 0, 15] },
 
         // --- Эпические (8) ---
         { id: "kills_1500",   name: "Шторм аннигиляции", icon: "💥", rarity: "epic",   skin: "nova",        desc: "Убей 1500 врагов суммарно.",                           prog: st => [st.totalKills, 1500] },
@@ -953,6 +954,7 @@
         { id: "syn_5",        name: "Алхимик",           icon: "🧪", rarity: "epic",   skin: "plasma",      desc: "Собери 5 разных синергий.",                            prog: st => [Object.keys(st.synergies || {}).length, 5] },
         { id: "nm_w10",       name: "Кошмарный жнец",    icon: "🔥", rarity: "epic",   skin: "obsidian",    desc: "Дойди до 10-й волны на сложности «Кошмар».",           prog: st => [st.nmW10 ? 1 : 0, 1] },
         { id: "coop_w10",     name: "Братство искр",     icon: "🤝", rarity: "epic",   skin: "unity",       desc: "Дойди до 10-й волны в коопе.",                         prog: st => [save.coopWave || 1, 10] },
+        { id: "contract_50",  name: "Мастер контрактов", icon: "🏅", rarity: "epic",   skin: "chronobronze",desc: "Выполни 50 контрактов суммарно.",                      prog: st => [st.contractsDone || 0, 50] },
 
         // --- Легендарные (7) ---
         { id: "wave_20",      name: "Легенда арены",     icon: "🏆", rarity: "legendary", skin: "solaris",  desc: "Дойди до 20-й волны.",                                 prog: st => [Math.max(save.bestWave, save.coopWave), 20] },
@@ -970,7 +972,7 @@
         { id: "wm_trail",     name: "Мастер Следа",      icon: "🔥", rarity: "legendary", skin: "trail_master", desc: "Добей Следом все 13 видов врагов и всех 10 боссов.", prog: st => [Object.keys((st.weaponEnemies && st.weaponEnemies.trail) || {}).length + Object.keys((st.weaponBosses && st.weaponBosses.trail) || {}).length, 23] },
 
         // --- Мифическая (финальная) ---
-        { id: "master_spark", name: "ПОВЕЛИТЕЛЬ ИСКРЫ",  icon: "👑", rarity: "mythic", skin: "celestial",   desc: "Получи ВСЕ остальные достижения (37/37).",             prog: st => { const req = ACHIEVEMENTS.length - 1; return [Math.min(req, (save.achievements || []).filter(id => id !== "master_spark").length), req]; } }
+        { id: "master_spark", name: "ПОВЕЛИТЕЛЬ ИСКРЫ",  icon: "👑", rarity: "mythic", skin: "celestial",   desc: "Получи ВСЕ остальные достижения (39/39).",             prog: st => { const req = ACHIEVEMENTS.length - 1; return [Math.min(req, (save.achievements || []).filter(id => id !== "master_spark").length), req]; } }
       ];
 
       const SKINS = [
@@ -993,6 +995,7 @@
         { id: "indigo",      name: "Индиго",          rarity: "rare",      achId: "two_syn",      desc: "Двойное кольцо резонанса.",                      core: "#eef2ff", glow: "#6366f1", trail: "#4338ca" },
         { id: "sapphire",    name: "Сапфир",          rarity: "rare",      achId: "vet_w10",      desc: "Знак опытного ветерана.",                        core: "#e0f2fe", glow: "#0284c7", trail: "#38bdf8" },
         { id: "scarlet",     name: "Багровая дуэль",  rarity: "rare",      achId: "pvp_win",      desc: "Алый ореол победителя PvP.",                    core: "#fff1f2", glow: "#f43f5e", trail: "#fda4af" },
+        { id: "brass",       name: "Латунь",          rarity: "rare",      achId: "contract_15",  desc: "Отполированное кольцо наёмника.",                core: "#fefce8", glow: "#eab308", trail: "#b45309" },
         // Epic (orbiting sparks)
         { id: "nova",        name: "Сверхновая",      rarity: "epic",      achId: "kills_1500",   desc: "Орбитальные искры взрыва звезды.",               core: "#fff7ed", glow: "#ff6b35", trail: "#ffd166" },
         { id: "violet",      name: "Пустота",         rarity: "epic",      achId: "wave_15",      desc: "Тёмный аметист с вращающимися рунами.",          core: "#faf5ff", glow: "#c084fc", trail: "#818cf8" },
@@ -1002,6 +1005,7 @@
         { id: "plasma",      name: "Плазма-ядро",     rarity: "epic",      achId: "syn_5",        desc: "Живая дуга плазмы вокруг сферы.",                core: "#ffffff", glow: "#67e8f9", trail: "#c084fc" },
         { id: "obsidian",    name: "Обсидиан",        rarity: "epic",      achId: "nm_w10",       desc: "Чёрный камень с лавовым контуром.",              core: "#181014", glow: "#ff6b35", trail: "#ffd166" },
         { id: "unity",       name: "Союз звёзд",      rarity: "epic",      achId: "coop_w10",     desc: "Двойные спутники командной синергии.",           core: "#f5f3ff", glow: "#a78bfa", trail: "#38f9d7" },
+        { id: "chronobronze",name: "Хронобронза",     rarity: "epic",      achId: "contract_50",  desc: "Орбитальные печати мастера контрактов.",         core: "#fffbeb", glow: "#f59e0b", trail: "#38bdf8" },
         // Legendary (multi-ray corona)
         { id: "solaris",     name: "Гипер-Солнце",    rarity: "legendary", achId: "wave_20",      desc: "Сияющая солнечная корона с лучами.",             core: "#fffef0", glow: "#fde047", trail: "#f97316" },
         { id: "valkyrie",    name: "Валькирия",       rarity: "legendary", achId: "max_4w",       desc: "Крылатый золотой контур арсенала.",              core: "#ffffff", glow: "#facc15", trail: "#38bdf8" },
@@ -1354,7 +1358,8 @@
           run.contractsDone = (run.contractsDone || 0) + 1;
           const xpBonus = Math.round(run.player.xpNeed * ((run.anomaly && run.anomaly.id === "greed") ? 0.45 : 0.32));
           grantXp(xpBonus);
-          run.player.hp = Math.min(run.player.maxHp, run.player.hp + 12);
+          run.player.hp = Math.min(run.player.maxHp, run.player.hp + 20);
+          run.player.woundTimer = 0;
           run.overdriveTimer = Math.max(run.overdriveTimer, 4.0);
           ensureAchState();
           save.achStats.contractsDone = (save.achStats.contractsDone || 0) + 1;
@@ -1362,7 +1367,7 @@
           audio.level();
           burst(run.player.x, run.player.y, "#38f9d7", 20, 200);
           addText(run.player.x, run.player.y - 30, `КОНТРАКТ +${xpBonus} XP`, "#38f9d7", true);
-          showToast(`Контракт выполнен: ${ct.label}! +${xpBonus} XP · Перегрузка`, 2200);
+          showToast(`Контракт выполнен: ${ct.label}! +${xpBonus} XP · +20 HP · Перегрузка`, 2400);
           run.contract = createContract(run.contractsDone);
         }
       }
@@ -1583,7 +1588,7 @@
       function persist(forceCloud = false) {
         lastPersistTs = performance.now();
         // If signed in to Firebase, NEVER store/trust progress in localStorage!
-        if (fbUser && fbDb) {
+        if (fbUser && fbDb && !cloudSaveBlocked) {
           cloudDirty = true;
           if (!cloudSnapshotReady) return;
           if (forceCloud || performance.now() - lastCloudTs > 1800) {
@@ -1604,16 +1609,25 @@
         safeWriteJson(SAVE_KEY, save);
       }
 
+      let cloudSaveBlocked = false;
       async function cloudSave() {
-        if (!fbDb || !fbUser || !cloudSnapshotReady) return;
+        if (!fbDb || !fbUser || !cloudSnapshotReady || cloudSaveBlocked) return;
         if (!cachedIdToken) await refreshIdToken(fbUser);
         const snapshotData = buildCloudPayload();
         cloudDirty = false;
         try {
           await fbDb.collection("players").doc(fbUser.uid).set(snapshotData, { merge: true });
         } catch (err) {
-          cloudDirty = true;
-          console.warn("Firestore save failed:", err);
+          const msg = String((err && (err.code || err.message)) || err);
+          if (msg.includes("permission-denied") || msg.includes("insufficient permissions")) {
+            cloudSaveBlocked = true;
+            cloudDirty = false;
+            safeWriteJson(SAVE_KEY, save);
+            console.warn("Firestore save disabled (insufficient permissions); saving locally.");
+          } else {
+            cloudDirty = true;
+            console.warn("Firestore save failed:", err);
+          }
         }
       }
 
@@ -1665,14 +1679,21 @@
                 if (!cloudDirty) {
                   save.stars = remoteSave.stars;
                   save.meta = remoteSave.meta;
-                  save.skin = remoteSave.skin;
-                  save.unlockedSkins = remoteSave.unlockedSkins;
+                  const _mSk = new Set([...(save.unlockedSkins || []), ...(remoteSave.unlockedSkins || [])]);
+                  const _mAch = new Set([...(save.achievements || []), ...(remoteSave.achievements || [])]);
+                  save.unlockedSkins = [..._mSk];
+                  save.achievements = [..._mAch];
+                  if (remoteSave.skin && _mSk.has(remoteSave.skin)) save.skin = remoteSave.skin;
                   ensureAchState();
                   save.muted = remoteSave.muted;
                   save.difficulty = remoteSave.difficulty;
                 }
               } else {
+                const _prevSk = Array.isArray(save.unlockedSkins) ? save.unlockedSkins : [];
+                const _prevAch = Array.isArray(save.achievements) ? save.achievements : [];
                 save = remoteSave;
+                save.unlockedSkins = [...new Set([..._prevSk, ...(remoteSave.unlockedSkins || [])])];
+                save.achievements = [...new Set([..._prevAch, ...(remoteSave.achievements || [])])];
                 ensureAchState();
                 save.prestige = Math.max(save.prestige, Number(data.prestige) || 0);
                 save.bestWave = Math.max(save.bestWave, Number(data.bestWave) || 1);
@@ -1689,7 +1710,10 @@
             cloudSnapshotReady = true;
             if (hadDirty) cloudSave();
             refreshMenuStats();
-            if (state === "shop") renderShop();
+            if (state === "shop") {
+              const _newSig = `${save.achievements.length}:${save.unlockedSkins.length}:${save.skin}:${shopTab}`;
+              if (_newSig !== _lastShopSig) renderShop();
+            }
           } else if (!isRegistering) {
             // New account doc: start completely clean (never copy guest localStorage)
             save = normalizeSave(DEFAULT_SAVE);
@@ -1775,42 +1799,65 @@
           save.skin = "cyan";
         }
       }
-      function unlockAchievement(id) {
+      function unlockAchievement(id, silent = false) {
         ensureAchState();
         if (save.achievements.includes(id)) return false;
         const ach = ACHIEVEMENTS.find(a => a.id === id);
         if (!ach) return false;
         save.achievements.push(id);
         if (ach.skin && !save.unlockedSkins.includes(ach.skin)) save.unlockedSkins.push(ach.skin);
-        if (run) run.newAchs = (run.newAchs || 0) + 1;
-        const rInfo = ACH_RARITIES[ach.rarity] || ACH_RARITIES.common;
-        showToast(`🏆 Ачивка [${rInfo.label}]: ${ach.icon} ${ach.name}! (+скин)`, 3400);
-        try { audio.level(); } catch (_) {}
-        persist(true);
+        if (run) {
+          if (!run._runUnlockedAchs) run._runUnlockedAchs = new Set();
+          if (!run._runUnlockedAchs.has(id)) {
+            run._runUnlockedAchs.add(id);
+            run.newAchs = run._runUnlockedAchs.size;
+          }
+        }
+        if (!silent) {
+          const rInfo = ACH_RARITIES[ach.rarity] || ACH_RARITIES.common;
+          showToast(`🏆 Ачивка [${rInfo.label}]: ${ach.icon} ${ach.name}! (+скин)`, 3400);
+          try { audio.level(); } catch (_) {}
+          persist(true);
+        }
         return true;
       }
       let _achCheckThrottle = 0;
       function checkAchievements(force = false) {
         ensureAchState();
         const now = performance.now();
-        if (!force && now - _achCheckThrottle < 600) return;
+        if (!force && now - _achCheckThrottle < 800) return;
         _achCheckThrottle = now;
         const st = save.achStats;
-        let unlockedAny = false;
+        const newly = [];
         for (const a of ACHIEVEMENTS) {
           if (a.id === "master_spark" || save.achievements.includes(a.id)) continue;
           try {
             const [cur, req] = a.prog(st);
-            if (cur >= req) { if (unlockAchievement(a.id)) unlockedAny = true; }
+            if (cur >= req && unlockAchievement(a.id, true)) newly.push(a);
           } catch (_) {}
         }
         // Final mythical achievement check
         if (!save.achievements.includes("master_spark")) {
           const nonFinal = ACHIEVEMENTS.length - 1;
           const have = save.achievements.filter(id => id !== "master_spark").length;
-          if (have >= nonFinal) unlockAchievement("master_spark");
+          if (have >= nonFinal) {
+            const _ms = ACHIEVEMENTS.find(x => x.id === "master_spark");
+            if (_ms && unlockAchievement("master_spark", true)) newly.push(_ms);
+          }
         }
-        if (unlockedAny && state === "playing" && typeof updateHUD === "function") updateHUD();
+        if (newly.length > 0) {
+          try { audio.level(); } catch (_) {}
+          persist(true);
+          if (newly.length === 1) {
+            const a = newly[0];
+            const rInfo = ACH_RARITIES[a.rarity] || ACH_RARITIES.common;
+            showToast(`🏆 [${rInfo.label}] ${a.icon} ${a.name} (+скин)`, 3200);
+          } else {
+            showToast(`🏆 Открыто достижений: +${newly.length}!`, 3200);
+          }
+          if (state === "playing" && typeof updateHUD === "function") updateHUD();
+          if (state === "shop") renderShop();
+        }
       }
 
       function getDiff(id = save.difficulty) {
@@ -4231,8 +4278,10 @@
         else { menuOverlay.classList.remove("hidden"); state = "menu"; }
       }
 
+      let _lastShopSig = "";
       function renderShop() {
         ensureAchState();
+        _lastShopSig = `${save.achievements.length}:${save.unlockedSkins.length}:${save.skin}:${shopTab}`;
         const achCount = save.achievements.length;
         const achTotal = ACHIEVEMENTS.length;
         const skCount = save.unlockedSkins.length;
@@ -4473,7 +4522,22 @@
           snap.forEach(doc => {
             const d = doc.data() || {};
             if (typeof d.username !== "string" || !d.username.trim()) return;
-            const ac = typeof d.achCount === "number" ? d.achCount : (d.save && Array.isArray(d.save.achievements) ? d.save.achievements.length : 0);
+            let ac = typeof d.achCount === "number" ? d.achCount : 0;
+            const _dSave = d.save && typeof d.save === "object" ? d.save : null;
+            if (_dSave) {
+              const _aSet = new Set();
+              const _rawA = Array.isArray(_dSave.achievements) ? _dSave.achievements : (_dSave.achievements && typeof _dSave.achievements === "object" ? Object.values(_dSave.achievements) : []);
+              for (const aid of _rawA) if (typeof aid === "string" && ACHIEVEMENTS.some(x => x.id === aid)) _aSet.add(aid);
+              const _rawS = Array.isArray(_dSave.unlockedSkins) ? _dSave.unlockedSkins : (_dSave.unlockedSkins && typeof _dSave.unlockedSkins === "object" ? Object.values(_dSave.unlockedSkins) : []);
+              for (const sid of _rawS) {
+                const _a = ACHIEVEMENTS.find(x => x.skin === sid);
+                if (_a) _aSet.add(_a.id);
+              }
+              ac = Math.max(ac, _aSet.size);
+            }
+            if (fbUser && doc.id === fbUser.uid) {
+              ac = Math.max(ac, Array.isArray(save.achievements) ? save.achievements.length : 0);
+            }
             items.push({
               id: doc.id,
               username: d.username.trim(),
