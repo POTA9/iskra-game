@@ -501,6 +501,36 @@
     .pause-info-k { font-size: 10.5px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--muted); }
     .pause-plus { color: #4ade80; font-weight: 700; }
     .pause-minus { color: #fb7185; font-weight: 700; }
+
+    /* Achievements & Rarity Skins */
+    .ach-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 10px; font-size: 12px; color: var(--muted); }
+    .ach-prog-wrap { flex: 1; height: 8px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+    .ach-prog-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #38f9d7, #ffd166, #c084fc); transition: width 0.25s ease; }
+    .ach-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; max-height: 52vh; overflow-y: auto; padding-right: 2px; }
+    @media (max-width: 560px) { .ach-list { grid-template-columns: 1fr; } }
+    .ach-item {
+      background: rgba(8, 14, 28, 0.88); border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px; padding: 9px 10px; text-align: left; display: flex; flex-direction: column; gap: 4px; opacity: 0.72;
+    }
+    .ach-item.unlocked { opacity: 1; box-shadow: 0 0 12px rgba(255,255,255,0.05); }
+    .ach-item.common.unlocked { border-color: rgba(148, 163, 184, 0.65); }
+    .ach-item.rare.unlocked { border-color: rgba(56, 189, 248, 0.75); }
+    .ach-item.epic.unlocked { border-color: rgba(192, 132, 252, 0.82); }
+    .ach-item.legendary.unlocked { border-color: rgba(255, 209, 102, 0.9); box-shadow: 0 0 14px rgba(255,209,102,0.18); }
+    .ach-item.mythic.unlocked { border-color: rgba(244, 114, 182, 0.95); background: linear-gradient(135deg, rgba(168,85,247,0.18), rgba(244,114,182,0.15)); box-shadow: 0 0 18px rgba(244,114,182,0.28); }
+    .ach-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 800; font-size: 12.5px; }
+    .ach-desc { font-size: 11px; color: var(--muted); line-height: 1.3; }
+    .ach-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10px; margin-top: 2px; }
+    .rar-tag { padding: 1px 6px; border-radius: 999px; font-weight: 800; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.3px; }
+    .rar-tag.common { background: rgba(148,163,184,0.2); color: #cbd5e1; }
+    .rar-tag.rare { background: rgba(56,189,248,0.2); color: #38bdf8; }
+    .rar-tag.epic { background: rgba(192,132,252,0.2); color: #d8b4fe; }
+    .rar-tag.legendary { background: rgba(255,209,102,0.22); color: #ffd166; }
+    .rar-tag.mythic { background: linear-gradient(90deg, rgba(56,249,215,0.28), rgba(244,114,182,0.28)); color: #fff; }
+    .shop-item.rare { border-color: rgba(56, 189, 248, 0.45); }
+    .shop-item.epic { border-color: rgba(192, 132, 252, 0.55); }
+    .shop-item.legendary { border-color: rgba(255, 209, 102, 0.65); }
+    .shop-item.mythic { border-color: rgba(244, 114, 182, 0.85); background: linear-gradient(135deg, rgba(168,85,247,0.14), rgba(244,114,182,0.12)); }
   </style>
 </head>
 <body>
@@ -534,7 +564,7 @@
           <div class="chip cyan" id="waveChip">ВОЛНА 1</div>
           <div class="chip" id="timeChip">00:00</div>
           <div class="chip" id="killsChip">☠ 0</div>
-          <div class="chip gold" id="starsChip">★ 0</div>
+          <div class="chip gold" id="achChip">🏆 0/32</div>
           <button class="chip btn" id="pauseBtn" title="Пауза (P)">⏸</button>
           <button class="chip btn" id="muteBtn" title="Звук (M)">🔊</button>
         </div>
@@ -588,7 +618,7 @@
       <div class="stats-strip">
         <div class="stat-box"><div class="k">Рекорд времени</div><div class="v" id="bestTimeVal">00:00</div></div>
         <div class="stat-box"><div class="k">Лучшая волна</div><div class="v" id="bestWaveVal">1</div></div>
-        <div class="stat-box"><div class="k">Звёзды в банке</div><div class="v gold" id="bankStarsVal">0 ★</div></div>
+        <div class="stat-box"><div class="k">Достижения</div><div class="v gold" id="bankStarsVal">0 / 32</div></div>
       </div>
       
 
@@ -634,10 +664,7 @@
           <button class="bot-cfg-btn" data-bots="4">4</button>
           <button class="bot-cfg-btn" data-bots="5">5</button>
         </div>
-        <label class="toggle-row">
-          <span>⚖ Честная игра (равные стартовые статы)</span>
-          <input type="checkbox" id="fairPlayToggle" checked />
-        </label>
+        <div style="font-size:11px;color:var(--green);text-align:center;opacity:0.9">⚖ Все игроки всегда равны — побеждает только скилл</div>
       </div>
 
       <div id="soloDiffSection">
@@ -650,7 +677,7 @@
 
       <button class="primary-btn" id="startBtn">В БОЙ</button>
       <div class="row-btns">
-        <button class="secondary-btn" id="openShopBtn">★ Ангар и Престиж</button>
+        <button class="secondary-btn" id="openShopBtn">🏆 Достижения и скины</button>
       </div>
 
       <div class="controls-hint">
@@ -727,12 +754,12 @@
       <div class="stats-strip">
         <div class="stat-box"><div class="k">Время</div><div class="v" id="goTime">00:00</div></div>
         <div class="stat-box"><div class="k" id="goKillsLabel">Врагов</div><div class="v" id="goKills">0</div></div>
-        <div class="stat-box"><div class="k">Заработано</div><div class="v gold" id="goStars">+0 ★</div></div>
+        <div class="stat-box"><div class="k">Новые ачивки</div><div class="v gold" id="goStars">+0 🏆</div></div>
       </div>
 
       <button class="primary-btn" id="playAgainBtn">ЕЩЁ МАТЧ</button>
       <div class="row-btns">
-        <button class="secondary-btn" id="shopFromGoBtn">★ Ангар и Престиж</button>
+        <button class="secondary-btn" id="shopFromGoBtn">🏆 Достижения и скины</button>
         <button class="secondary-btn" id="menuFromGoBtn">В меню</button>
       </div>
     </div>
@@ -741,16 +768,15 @@
   <!-- Meta Shop & Prestige Overlay -->
   <div class="overlay hidden" id="shopOverlay">
     <div class="modal">
-      <h1 class="title" style="font-size:26px">АНГАР ИСКРЫ</h1>
+      <h1 class="title" style="font-size:26px">ДОСТИЖЕНИЯ И СКИНЫ</h1>
       <div class="subtitle" style="margin:6px 0 8px">
-        Доступно: <strong style="color:var(--gold)" id="shopStarsVal">0 ★</strong> ·
-        Престиж: <strong style="color:var(--violet)" id="shopPrestigeVal">0</strong>
+        Открыто ачивок: <strong style="color:var(--gold)" id="shopStarsVal">0 / 32</strong> ·
+        Скинов: <strong style="color:var(--cyan)" id="shopPrestigeVal">1 / 33</strong>
       </div>
 
       <div class="tabs">
-        <button class="tab-btn active" id="tabMeta">Улучшения</button>
-        <button class="tab-btn" id="tabSkins">Скины</button>
-        <button class="tab-btn" id="tabPrestige">✨ Престиж</button>
+        <button class="tab-btn active" id="tabMeta">🏆 Достижения</button>
+        <button class="tab-btn" id="tabSkins">🎨 Скины</button>
       </div>
 
       <div id="shopContent"></div>
@@ -778,7 +804,7 @@
   <div class="overlay hidden" id="lbOverlay">
     <div class="modal" style="width:min(520px,100%)">
       <h1 class="title" style="font-size:26px">🏆 РЕКОРДЫ</h1>
-      <p class="subtitle" style="margin:6px 0 10px">Одиночный режим · только авторизованные · в реальном времени</p>
+      <p class="subtitle" style="margin:6px 0 10px">Рейтинг по достижениям, волне и времени · в реальном времени</p>
       <div id="lbBody"></div>
       <div class="row-btns">
         <button class="secondary-btn" id="refreshLbBtn">Обновить</button>
@@ -817,7 +843,7 @@
       const waveChip = document.getElementById("waveChip");
       const timeChip = document.getElementById("timeChip");
       const killsChip = document.getElementById("killsChip");
-      const starsChip = document.getElementById("starsChip");
+      const starsChip = document.getElementById("achChip");
       const weaponsRow = document.getElementById("weaponsRow");
       const dashBtn = document.getElementById("dashBtn");
       const pauseBtn = document.getElementById("pauseBtn");
@@ -855,10 +881,10 @@
 
       // Config & Catalogs
       const DIFFICULTIES = [
-        { id: "normal", name: "Обычная", starMult: 1.0, color: "#38f9d7", hpMult: 1.0, dmgMult: 1.0, spdMult: 1.0, spawnMult: 0.92, eliteBonus: 0, bossEvery: 54, regenMult: 1.0, desc: "Спокойный старт, нарастающий темп к поздним волнам." },
-        { id: "veteran", name: "Ветеран", starMult: 1.5, color: "#58a6ff", hpMult: 1.35, dmgMult: 1.35, spdMult: 1.1, spawnMult: 1.08, eliteBonus: 0.07, bossEvery: 48, regenMult: 0.85, desc: "Больше элит, злее боссы в лейтгейме и ×1.5 ★." },
-        { id: "nightmare", name: "Кошмар", starMult: 2.2, color: "#ff9f1c", hpMult: 1.75, dmgMult: 1.75, spdMult: 1.2, spawnMult: 1.24, eliteBonus: 0.14, bossEvery: 42, regenMult: 0.65, desc: "Меньше хила, опасные элиты и боссы, ×2.2 ★." },
-        { id: "hell", name: "Ад", starMult: 3.2, color: "#ff4d6d", hpMult: 2.25, dmgMult: 2.2, spdMult: 1.28, spawnMult: 1.4, eliteBonus: 0.22, bossEvery: 36, regenMult: 0.5, desc: "Честный старт, жёсткий эндгейм и ×3.2 ★!" }
+        { id: "normal", name: "Обычная", badge: "УР. I", color: "#38f9d7", hpMult: 1.0, dmgMult: 1.0, spdMult: 1.0, spawnMult: 0.92, eliteBonus: 0, bossEvery: 54, regenMult: 1.0, desc: "Спокойный старт, нарастающий темп к поздним волнам." },
+        { id: "veteran", name: "Ветеран", badge: "УР. II", color: "#58a6ff", hpMult: 1.35, dmgMult: 1.35, spdMult: 1.1, spawnMult: 1.08, eliteBonus: 0.07, bossEvery: 48, regenMult: 0.85, desc: "Больше элит и злее боссы в лейтгейме." },
+        { id: "nightmare", name: "Кошмар", badge: "УР. III", color: "#ff9f1c", hpMult: 1.75, dmgMult: 1.75, spdMult: 1.2, spawnMult: 1.24, eliteBonus: 0.14, bossEvery: 42, regenMult: 0.65, desc: "Меньше хила, опасные элиты и быстрые боссы." },
+        { id: "hell", name: "Ад", badge: "УР. IV", color: "#ff4d6d", hpMult: 2.25, dmgMult: 2.2, spdMult: 1.28, spawnMult: 1.4, eliteBonus: 0.22, bossEvery: 36, regenMult: 0.5, desc: "Максимальное испытание — жёсткий эндгейм!" }
       ];
 
       const BOSS_DEFS = [
@@ -887,24 +913,111 @@
         return ids.length >= MAX_WEAPON_SLOTS && ids.every(wid => (run.player.weapons[wid] || 0) >= 5);
       }
 
-      const META_UPGRADES = [
-        { id: "hp", name: "Броня ядра", icon: "❤️", desc: "+15 макс. HP за уровень", max: 8, base: 30, step: 28 },
-        { id: "dmg", name: "Перегрузка", icon: "⚔️", desc: "+9% ко всему урону", max: 8, base: 38, step: 35 },
-        { id: "spd", name: "Импульс", icon: "⚡", desc: "+5% к скорости и рывку", max: 6, base: 34, step: 32 },
-        { id: "mag", name: "Магнит", icon: "🧲", desc: "+28% к радиусу сбора", max: 6, base: 26, step: 24 },
-        { id: "xp", name: "Резонанс", icon: "✨", desc: "+12% к получаемому опыту", max: 6, base: 36, step: 34 },
-        { id: "crit", name: "Точность", icon: "🎯", desc: "+5% к шансу крита", max: 6, base: 42, step: 38 }
+      const META_UPGRADES = [];
+
+      const ACH_RARITIES = {
+        common:    { label: "Обычная",     color: "#cbd5e1", rank: 1 },
+        rare:      { label: "Редкая",      color: "#38bdf8", rank: 2 },
+        epic:      { label: "Эпическая",   color: "#d8b4fe", rank: 3 },
+        legendary: { label: "Легендарная", color: "#ffd166", rank: 4 },
+        mythic:    { label: "Мифическая",  color: "#f472b6", rank: 5 }
+      };
+
+      const ACHIEVEMENTS = [
+        // --- Обычные (8) ---
+        { id: "first_blood",  name: "Первая искра",      icon: "🔥", rarity: "common", skin: "ember",       desc: "Убей 50 врагов суммарно.",                              prog: st => [st.totalKills, 50] },
+        { id: "wave_5",       name: "Пять рубежей",      icon: "🌊", rarity: "common", skin: "azure",       desc: "Дойди до 5-й волны в соло или коопе.",                 prog: st => [Math.max(save.bestWave, save.coopWave), 5] },
+        { id: "survive_3m",   name: "Выстоять",          icon: "⏱️", rarity: "common", skin: "moss",        desc: "Выживи 3 минуты в одном забеге.",                      prog: st => [Math.max(save.bestTime, save.coopTime), 180] },
+        { id: "lvl_10",       name: "Десятый контур",    icon: "💠", rarity: "common", skin: "frost",       desc: "Достигни 10-го уровня.",                               prog: st => [st.maxLvl || 1, 10] },
+        { id: "first_syn",    name: "Резонанс",          icon: "✨", rarity: "common", skin: "mint",        desc: "Собери любую 1-ю синергию оружия.",                    prog: st => [Object.keys(st.synergies || {}).length, 1] },
+        { id: "contract_3",   name: "Исполнитель",       icon: "🎯", rarity: "common", skin: "copper",      desc: "Выполни 3 контракта суммарно.",                        prog: st => [st.contractsDone || 0, 3] },
+        { id: "first_boss",   name: "Охотник на титана", icon: "👑", rarity: "common", skin: "crimson",     desc: "Победи любого первого босса.",                         prog: st => [st.bossesKilled || 0, 1] },
+        { id: "combo_20",     name: "Поток ударов",      icon: "⚡", rarity: "common", skin: "amber",       desc: "Набери комбо 20.",                                     prog: st => [st.maxCombo || 0, 20] },
+
+        // --- Редкие (8) ---
+        { id: "kills_500",    name: "Мясорубка",         icon: "☠️", rarity: "rare",   skin: "ruby",        desc: "Убей 500 врагов суммарно.",                            prog: st => [st.totalKills, 500] },
+        { id: "wave_10",      name: "Десятая волна",     icon: "🌀", rarity: "rare",   skin: "cobalt",      desc: "Дойди до 10-й волны.",                                 prog: st => [Math.max(save.bestWave, save.coopWave), 10] },
+        { id: "survive_6m",   name: "Несгибаемый",       icon: "🛡️", rarity: "rare",   skin: "steel",       desc: "Выживи 6 минут в одном забеге.",                       prog: st => [Math.max(save.bestTime, save.coopTime), 360] },
+        { id: "lvl_20",       name: "Двадцатый цикл",    icon: "🔮", rarity: "rare",   skin: "amethyst",    desc: "Достигни 20-го уровня.",                               prog: st => [st.maxLvl || 1, 20] },
+        { id: "max_1w",       name: "Оружейник",         icon: "⚙️", rarity: "rare",   skin: "gold",        desc: "Докачай любое оружие до Ур. 5.",                       prog: st => [st.maxedWeapon ? 1 : 0, 1] },
+        { id: "two_syn",      name: "Двойное ядро",      icon: "💫", rarity: "rare",   skin: "indigo",      desc: "Собери 2 синергии за один забег.",                     prog: st => [st.maxSynsRun || 0, 2] },
+        { id: "vet_w10",      name: "Ветеран арены",     icon: "🔷", rarity: "rare",   skin: "sapphire",    desc: "Дойди до 10-й волны на сложности «Ветеран».",          prog: st => [st.vetW10 ? 1 : 0, 1] },
+        { id: "pvp_win",      name: "Дуэлянт",           icon: "⚔️", rarity: "rare",   skin: "scarlet",     desc: "Одержи 1 победу в PvP.",                               prog: st => [save.pvpWins || 0, 1] },
+
+        // --- Эпические (8) ---
+        { id: "kills_1500",   name: "Шторм аннигиляции", icon: "💥", rarity: "epic",   skin: "nova",        desc: "Убей 1500 врагов суммарно.",                           prog: st => [st.totalKills, 1500] },
+        { id: "wave_15",      name: "Сквозь бездну",     icon: "🌌", rarity: "epic",   skin: "violet",      desc: "Дойди до 15-й волны.",                                 prog: st => [Math.max(save.bestWave, save.coopWave), 15] },
+        { id: "survive_10m",  name: "Хранитель времени", icon: "⏳", rarity: "epic",   skin: "chrono",      desc: "Выживи 10 минут в одном забеге.",                      prog: st => [Math.max(save.bestTime, save.coopTime), 600] },
+        { id: "lvl_30",       name: "Предел ядра",       icon: "💎", rarity: "epic",   skin: "emerald",     desc: "Достигни 30-го уровня.",                               prog: st => [st.maxLvl || 1, 30] },
+        { id: "all_enemies",  name: "Энциклопедия боя",  icon: "📖", rarity: "epic",   skin: "aurora",      desc: "Убей каждый из 13 видов обычных врагов.",              prog: st => [Object.keys(st.enemyTypes || {}).length, 13] },
+        { id: "syn_5",        name: "Алхимик",           icon: "🧪", rarity: "epic",   skin: "plasma",      desc: "Собери 5 разных синергий.",                            prog: st => [Object.keys(st.synergies || {}).length, 5] },
+        { id: "nm_w10",       name: "Кошмарный жнец",    icon: "🔥", rarity: "epic",   skin: "obsidian",    desc: "Дойди до 10-й волны на сложности «Кошмар».",           prog: st => [st.nmW10 ? 1 : 0, 1] },
+        { id: "coop_w10",     name: "Братство искр",     icon: "🤝", rarity: "epic",   skin: "unity",       desc: "Дойди до 10-й волны в коопе.",                         prog: st => [save.coopWave || 1, 10] },
+
+        // --- Легендарные (7) ---
+        { id: "wave_20",      name: "Легенда арены",     icon: "🏆", rarity: "legendary", skin: "solaris",  desc: "Дойди до 20-й волны.",                                 prog: st => [Math.max(save.bestWave, save.coopWave), 20] },
+        { id: "max_4w",       name: "Арсенал бога",      icon: "🗡️", rarity: "legendary", skin: "valkyrie", desc: "Докачай все 4 слота оружия до Ур. 5 за забег.",        prog: st => [st.all4Maxed ? 1 : 0, 1] },
+        { id: "combo_50",     name: "Безупречный ритм",  icon: "🌪️", rarity: "legendary", skin: "tempest",  desc: "Набери комбо 50.",                                     prog: st => [st.maxCombo || 0, 50] },
+        { id: "hell_w10",     name: "Покоритель ада",    icon: "😈", rarity: "legendary", skin: "inferno",  desc: "Дойди до 10-й волны на сложности «Ад».",               prog: st => [st.hellW10 ? 1 : 0, 1] },
+        { id: "all_bosses",   name: "Цареубийца",        icon: "💀", rarity: "legendary", skin: "eclipse",  desc: "Победи всех 10 обычных боссов.",                       prog: st => [Object.keys(st.bossTypes || {}).length, 10] },
+        { id: "boss_6w",      name: "Мастер всех клинков",icon: "⚔️", rarity: "legendary", skin: "prism",   desc: "За разные забеги убей босса с каждым из 6 видов оружия в билде.", prog: st => [Object.keys(st.bossWeapons || {}).length, 6] },
+        { id: "all_syn",      name: "Абсолютный синтез", icon: "⚛️", rarity: "legendary", skin: "singularity", desc: "Собери все 15 уникальных синергий.",                prog: st => [Object.keys(st.synergies || {}).length, 15] },
+        { id: "wm_pulse",     name: "Мастер Пульса",     icon: "🔫", rarity: "legendary", skin: "pulse_master", desc: "Добей Пульсом все 13 видов врагов и всех 10 боссов.", prog: st => [Object.keys((st.weaponEnemies && st.weaponEnemies.pulse) || {}).length + Object.keys((st.weaponBosses && st.weaponBosses.pulse) || {}).length, 23] },
+        { id: "wm_orbit",     name: "Мастер Орбит",      icon: "🛸", rarity: "legendary", skin: "orbit_master", desc: "Добей Орбитами все 13 видов врагов и всех 10 боссов.", prog: st => [Object.keys((st.weaponEnemies && st.weaponEnemies.orbit) || {}).length + Object.keys((st.weaponBosses && st.weaponBosses.orbit) || {}).length, 23] },
+        { id: "wm_chain",     name: "Мастер Молнии",     icon: "⛈️", rarity: "legendary", skin: "chain_master", desc: "Добей Цепной молнией все 13 видов врагов и всех 10 боссов.", prog: st => [Object.keys((st.weaponEnemies && st.weaponEnemies.chain) || {}).length + Object.keys((st.weaponBosses && st.weaponBosses.chain) || {}).length, 23] },
+        { id: "wm_rail",      name: "Мастер Рельсы",     icon: "🎯", rarity: "legendary", skin: "rail_master",  desc: "Добей Рельсотроном все 13 видов врагов и всех 10 боссов.", prog: st => [Object.keys((st.weaponEnemies && st.weaponEnemies.rail) || {}).length + Object.keys((st.weaponBosses && st.weaponBosses.rail) || {}).length, 23] },
+        { id: "wm_mine",      name: "Мастер Бомб",       icon: "💣", rarity: "legendary", skin: "mine_master",  desc: "Добей Бомбами все 13 видов врагов и всех 10 боссов.", prog: st => [Object.keys((st.weaponEnemies && st.weaponEnemies.mine) || {}).length + Object.keys((st.weaponBosses && st.weaponBosses.mine) || {}).length, 23] },
+        { id: "wm_trail",     name: "Мастер Следа",      icon: "🔥", rarity: "legendary", skin: "trail_master", desc: "Добей Следом все 13 видов врагов и всех 10 боссов.", prog: st => [Object.keys((st.weaponEnemies && st.weaponEnemies.trail) || {}).length + Object.keys((st.weaponBosses && st.weaponBosses.trail) || {}).length, 23] },
+
+        // --- Мифическая (финальная) ---
+        { id: "master_spark", name: "ПОВЕЛИТЕЛЬ ИСКРЫ",  icon: "👑", rarity: "mythic", skin: "celestial",   desc: "Получи ВСЕ остальные достижения (37/37).",             prog: st => { const req = ACHIEVEMENTS.length - 1; return [Math.min(req, (save.achievements || []).filter(id => id !== "master_spark").length), req]; } }
       ];
 
       const SKINS = [
-        { id: "cyan", name: "Эфир", desc: "Классическая голубая искра", price: 0, core: "#ffffff", glow: "#38f9d7", trail: "#58a6ff" },
-        { id: "crimson", name: "Сверхновая", desc: "Алый плазменный вихрь", price: 65, core: "#fff0f3", glow: "#ff4d6d", trail: "#ff9f1c" },
-        { id: "gold", name: "Солярис", desc: "Чистая солнечная энергия", price: 130, core: "#fffdf0", glow: "#ffd166", trail: "#f59e0b" },
-        { id: "violet", name: "Пустота", desc: "Неоновый аметист бездны", price: 220, core: "#faf5ff", glow: "#c084fc", trail: "#818cf8" },
-        { id: "emerald", name: "Матрица", desc: "Цифровой изумрудный импульс", price: 320, core: "#f0fff4", glow: "#2ee59d", trail: "#00b4d8" },
-        { id: "aurora", name: "Полярный", desc: "Перелив северного сияния", price: 260, core: "#f0f9ff", glow: "#22d3ee", trail: "#e879f9" },
-        { id: "obsidian", name: "Обсидиан", desc: "Тёмный камень и лавовый контур", price: 380, core: "#181014", glow: "#ff6b35", trail: "#ffd166" },
-        { id: "eclipse", name: "Затмение", desc: "Чёрный диск с живой короной звезды", price: 480, core: "#000000", glow: "#fff4d6", trail: "#ffaa33" }
+        { id: "cyan",        name: "Эфир",            rarity: "common",    achId: "",             desc: "Базовый стартовый скин.",                        core: "#ffffff", glow: "#38f9d7", trail: "#58a6ff" },
+        // Common
+        { id: "ember",       name: "Уголёк",          rarity: "common",    achId: "first_blood",  desc: "Тёплый жар первых побед.",                       core: "#fff1f2", glow: "#fb7185", trail: "#f97316" },
+        { id: "azure",       name: "Лазурь",          rarity: "common",    achId: "wave_5",       desc: "Чистый небесный разряд.",                        core: "#f0f9ff", glow: "#38bdf8", trail: "#0ea5e9" },
+        { id: "moss",        name: "Изумрудный лист", rarity: "common",    achId: "survive_3m",   desc: "Спокойное зелёное сияние.",                      core: "#ecfdf5", glow: "#4ade80", trail: "#16a34a" },
+        { id: "frost",       name: "Иней",            rarity: "common",    achId: "lvl_10",       desc: "Холодный кристаллический отблеск.",              core: "#f8fafc", glow: "#bae6fd", trail: "#7dd3fc" },
+        { id: "mint",        name: "Мята",            rarity: "common",    achId: "first_syn",    desc: "Свежий импульс резонанса.",                      core: "#f0fdfa", glow: "#5eead4", trail: "#14b8a6" },
+        { id: "copper",      name: "Медь",            rarity: "common",    achId: "contract_3",   desc: "Кованый бронзовый контур.",                      core: "#fffbeb", glow: "#f59e0b", trail: "#b45309" },
+        { id: "crimson",     name: "Алый клинок",     rarity: "common",    achId: "first_boss",   desc: "Цвет поверженного титана.",                      core: "#fff0f3", glow: "#ff4d6d", trail: "#ff9f1c" },
+        { id: "amber",       name: "Янтарь",          rarity: "common",    achId: "combo_20",     desc: "Плотный солнечный заряд.",                       core: "#fefce8", glow: "#fbbf24", trail: "#d97706" },
+        // Rare (ring halo)
+        { id: "ruby",        name: "Рубиновый контур",rarity: "rare",      achId: "kills_500",    desc: "Пульсирующее рубиновое кольцо.",                 core: "#ffe4e6", glow: "#e11d48", trail: "#fb7185" },
+        { id: "cobalt",      name: "Кобальт",         rarity: "rare",      achId: "wave_10",      desc: "Глубокое синее силовое поле.",                   core: "#eff6ff", glow: "#3b82f6", trail: "#1d4ed8" },
+        { id: "steel",       name: "Титан",           rarity: "rare",      achId: "survive_6m",   desc: "Холодный металлический барьер.",                 core: "#f1f5f9", glow: "#94a3b8", trail: "#64748b" },
+        { id: "amethyst",    name: "Аметист",         rarity: "rare",      achId: "lvl_20",       desc: "Фиолетовая грань энергии.",                      core: "#faf5ff", glow: "#a855f7", trail: "#7e22ce" },
+        { id: "gold",        name: "Солярис",         rarity: "rare",      achId: "max_1w",       desc: "Чистое золотое ядро с ореолом.",                core: "#fffdf0", glow: "#ffd166", trail: "#f59e0b" },
+        { id: "indigo",      name: "Индиго",          rarity: "rare",      achId: "two_syn",      desc: "Двойное кольцо резонанса.",                      core: "#eef2ff", glow: "#6366f1", trail: "#4338ca" },
+        { id: "sapphire",    name: "Сапфир",          rarity: "rare",      achId: "vet_w10",      desc: "Знак опытного ветерана.",                        core: "#e0f2fe", glow: "#0284c7", trail: "#38bdf8" },
+        { id: "scarlet",     name: "Багровая дуэль",  rarity: "rare",      achId: "pvp_win",      desc: "Алый ореол победителя PvP.",                    core: "#fff1f2", glow: "#f43f5e", trail: "#fda4af" },
+        // Epic (orbiting sparks)
+        { id: "nova",        name: "Сверхновая",      rarity: "epic",      achId: "kills_1500",   desc: "Орбитальные искры взрыва звезды.",               core: "#fff7ed", glow: "#ff6b35", trail: "#ffd166" },
+        { id: "violet",      name: "Пустота",         rarity: "epic",      achId: "wave_15",      desc: "Тёмный аметист с вращающимися рунами.",          core: "#faf5ff", glow: "#c084fc", trail: "#818cf8" },
+        { id: "chrono",      name: "Хронос",          rarity: "epic",      achId: "survive_10m",  desc: "Вращающийся циферблат времени.",                 core: "#ecfeff", glow: "#22d3ee", trail: "#ffd166" },
+        { id: "emerald",     name: "Матрица",         rarity: "epic",      achId: "lvl_30",       desc: "Цифровой импульс с орбитальными точками.",       core: "#f0fff4", glow: "#2ee59d", trail: "#00b4d8" },
+        { id: "aurora",      name: "Полярный",        rarity: "epic",      achId: "all_enemies",  desc: "Перелив северного сияния.",                      core: "#f0f9ff", glow: "#22d3ee", trail: "#e879f9" },
+        { id: "plasma",      name: "Плазма-ядро",     rarity: "epic",      achId: "syn_5",        desc: "Живая дуга плазмы вокруг сферы.",                core: "#ffffff", glow: "#67e8f9", trail: "#c084fc" },
+        { id: "obsidian",    name: "Обсидиан",        rarity: "epic",      achId: "nm_w10",       desc: "Чёрный камень с лавовым контуром.",              core: "#181014", glow: "#ff6b35", trail: "#ffd166" },
+        { id: "unity",       name: "Союз звёзд",      rarity: "epic",      achId: "coop_w10",     desc: "Двойные спутники командной синергии.",           core: "#f5f3ff", glow: "#a78bfa", trail: "#38f9d7" },
+        // Legendary (multi-ray corona)
+        { id: "solaris",     name: "Гипер-Солнце",    rarity: "legendary", achId: "wave_20",      desc: "Сияющая солнечная корона с лучами.",             core: "#fffef0", glow: "#fde047", trail: "#f97316" },
+        { id: "valkyrie",    name: "Валькирия",       rarity: "legendary", achId: "max_4w",       desc: "Крылатый золотой контур арсенала.",              core: "#ffffff", glow: "#facc15", trail: "#38bdf8" },
+        { id: "tempest",     name: "Буревестник",     rarity: "legendary", achId: "combo_50",     desc: "Грозовой вихрь из молний вокруг ядра.",          core: "#e0f2fe", glow: "#38bdf8", trail: "#fde047" },
+        { id: "inferno",     name: "Инферно",         rarity: "legendary", achId: "hell_w10",     desc: "Пылающая корона покорителя ада.",                core: "#1f0909", glow: "#ff4d6d", trail: "#ff9f1c" },
+        { id: "eclipse",     name: "Затмение",        rarity: "legendary", achId: "all_bosses",   desc: "Чёрный диск с живой короной звезды.",            core: "#000000", glow: "#fff4d6", trail: "#ffaa33" },
+        { id: "prism",       name: "Призма",          rarity: "legendary", achId: "boss_6w",      desc: "Переливающийся радужный спектр.",                core: "#ffffff", glow: "#f472b6", trail: "#38f9d7" },
+        { id: "singularity", name: "Сингулярность",   rarity: "legendary", achId: "all_syn",      desc: "Вращающийся горизонт событий всех синергий.",    core: "#0a0418", glow: "#c084fc", trail: "#38f9d7" },
+        { id: "pulse_master",name: "Импульс-Эталон",  rarity: "legendary", achId: "wm_pulse",     desc: "Золотой калибр мастера пульса.",                 core: "#f0fdff", glow: "#38f9d7", trail: "#ffd166" },
+        { id: "orbit_master",name: "Властелин сфер",  rarity: "legendary", achId: "wm_orbit",     desc: "Спутниковая корона идеальной орбиты.",           core: "#f5f3ff", glow: "#72efdd", trail: "#a78bfa" },
+        { id: "chain_master",name: "Громовержец",     rarity: "legendary", achId: "wm_chain",     desc: "Разрядная корона повелителя молний.",            core: "#eef2ff", glow: "#60a5fa", trail: "#fde047" },
+        { id: "rail_master", name: "Рейлган-Абсолют", rarity: "legendary", achId: "wm_rail",      desc: "Гиперскоростной луч в золотой оправе.",          core: "#fff1f2", glow: "#fb7185", trail: "#38bdf8" },
+        { id: "mine_master", name: "Подрывник",       rarity: "legendary", achId: "wm_mine",      desc: "Термоядерная корона мастера бомб.",              core: "#fff7ed", glow: "#f97316", trail: "#ff4d6d" },
+        { id: "trail_master",name: "Пиромант",        rarity: "legendary", achId: "wm_trail",     desc: "Пылающий след вечного огня.",                    core: "#fefce8", glow: "#ef4444", trail: "#fbbf24" },
+        // Mythic (living celestial)
+        { id: "celestial",   name: "ВЛАДЫКА ИСКРЫ",   rarity: "mythic",    achId: "master_spark", desc: "Мифическая переливающаяся корона и орбиты.",     core: "#ffffff", glow: "#f472b6", trail: "#38f9d7" }
       ];
 
       const BIOMES = [
@@ -948,12 +1061,12 @@
         { id: "demolisher", weaponId: "mine", name: "Подрывник", icon: "💣", ultName: "Авто-сброс", desc: "+22% магнита. Каждые 11с авто-сброс 2 грави-мин (Ур.15: 3 мега-мины)." }
       ];
       const ANOMALIES = [
-        { id: "none", name: "Нет", mult: 1.0, badge: "×1.0 ★", plus: "Без модификаторов", minus: "Без штрафов", desc: "Классический забег без штрафов." },
-        { id: "random", name: "Случайная", mult: 1.05, badge: "🎲 +5% ★", plus: "Случайный эффект", minus: "Непредсказуемо", desc: "Случайная аномалия на старте (+5% к её награде ★)." },
-        { id: "overheat", name: "Перегрев", mult: 1.25, badge: "+25% ★", plus: "−18% кд оружия и авто-умений, +25% ★", minus: "−15% макс. HP", desc: "Перезарядка и авто-умения −18% кд, но −15% макс. HP." },
-        { id: "glass", name: "Стекло", mult: 1.35, badge: "+35% ★", plus: "+30% урона, +35% ★", minus: "+25% входящего урона", desc: "+30% урона, но входящий урон по тебе +25%." },
-        { id: "hyper", name: "Гипер", mult: 1.2, badge: "+20% ★", plus: "+18% скорости, −20% кд рывка, +20% ★", minus: "Криты ×1.65 вместо ×2", desc: "+18% скорости и рывок быстрее на 20%, криты ×1.65." },
-        { id: "greed", name: "Жадность", mult: 1.4, badge: "+40% ★", plus: "+30% магнита, +2 ★ за контракт, +40% ★", minus: "−35% регенерации HP", desc: "+30% магнита и +2 ★ за контракт, но регенерация −35%." }
+        { id: "none", name: "Нет", mult: 1.0, badge: "Без", plus: "Без модификаторов", minus: "Без штрафов", desc: "Классический забег без штрафов." },
+        { id: "random", name: "Случайная", mult: 1.0, badge: "🎲", plus: "Случайный эффект", minus: "Непредсказуемо", desc: "Случайная аномалия на старте." },
+        { id: "overheat", name: "Перегрев", mult: 1.0, badge: "⚡ КД", plus: "−18% кд оружия и авто-умений", minus: "−15% макс. HP", desc: "Перезарядка и авто-умения −18% кд, но −15% макс. HP." },
+        { id: "glass", name: "Стекло", mult: 1.0, badge: "⚔ Урон", plus: "+30% урона", minus: "+25% входящего урона", desc: "+30% урона, но входящий урон по тебе +25%." },
+        { id: "hyper", name: "Гипер", mult: 1.0, badge: "👟 Темп", plus: "+18% скорости, −20% кд рывка", minus: "Криты ×1.65 вместо ×2", desc: "+18% скорости и рывок быстрее на 20%, криты ×1.65." },
+        { id: "greed", name: "Жадность", mult: 1.0, badge: "🧲 Опыт", plus: "+30% магнита, +25% опыта за контракты", minus: "−35% регенерации HP", desc: "+30% магнита и бонус опыта с контрактов, но реген −35%." }
       ];
       const ENV_ZONE_DEFS = {
         speed: { label: "⚡ Разлом скорости", short: "+28% скор.", color: "#38bdf8", fill: "rgba(56,189,248,0.12)", stroke: "rgba(56,189,248,0.55)" },
@@ -1239,11 +1352,17 @@
         if (ct.prog >= ct.target) {
           const rw = ct.reward || 3;
           run.contractsDone = (run.contractsDone || 0) + 1;
-          earnStars(rw, true, true);
+          const xpBonus = Math.round(run.player.xpNeed * ((run.anomaly && run.anomaly.id === "greed") ? 0.45 : 0.32));
+          grantXp(xpBonus);
+          run.player.hp = Math.min(run.player.maxHp, run.player.hp + 12);
+          run.overdriveTimer = Math.max(run.overdriveTimer, 4.0);
+          ensureAchState();
+          save.achStats.contractsDone = (save.achStats.contractsDone || 0) + 1;
+          checkAchievements(true);
           audio.level();
           burst(run.player.x, run.player.y, "#38f9d7", 20, 200);
-          addText(run.player.x, run.player.y - 30, `КОНТРАКТ +${rw} ★`, "#38f9d7", true);
-          showToast(`Контракт выполнен: ${ct.label}! +${rw} ★`, 2200);
+          addText(run.player.x, run.player.y - 30, `КОНТРАКТ +${xpBonus} XP`, "#38f9d7", true);
+          showToast(`Контракт выполнен: ${ct.label}! +${xpBonus} XP · Перегрузка`, 2200);
           run.contract = createContract(run.contractsDone);
         }
       }
@@ -1253,11 +1372,20 @@
       // Persistence
       const SAVE_KEY = "spark_rogue_save_v1";
       const AUTH_KEY = "spark_rogue_auth_v1";
+      const DEFAULT_ACH_STATS = () => ({
+        totalKills: 0, bossesKilled: 0, contractsDone: 0,
+        maxLvl: 1, maxCombo: 0, maxSynsRun: 0,
+        maxedWeapon: false, all4Maxed: false,
+        vetW10: false, nmW10: false, hellW10: false,
+        enemyTypes: {}, bossTypes: {}, bossWeapons: {}, synergies: {}, weaponEnemies: {}, weaponBosses: {}
+      });
       const DEFAULT_SAVE = {
         stars: 0, prestige: 0, bestTime: 0, bestWave: 1, bestKills: 0,
         coopWave: 1, coopKills: 0, coopTime: 0,
         pvpWins: 0, pvpKills: 0, muted: false, difficulty: "normal",
         skin: "cyan", unlockedSkins: ["cyan"],
+        achievements: [],
+        achStats: DEFAULT_ACH_STATS(),
         meta: { hp: 0, dmg: 0, spd: 0, mag: 0, xp: 0, crit: 0 }
       };
 
@@ -1273,11 +1401,18 @@
 
       function normalizeSave(raw) {
         const s = raw && typeof raw === "object" ? raw : {};
+        const stRaw = (s.achStats && typeof s.achStats === "object") ? s.achStats : {};
+        const achs = Array.isArray(s.achievements) ? [...new Set(s.achievements.filter(x => typeof x === "string"))] : [];
+        const skins = Array.isArray(s.unlockedSkins) ? [...new Set(["cyan", ...s.unlockedSkins])] : ["cyan"];
+        // Ensure every unlocked achievement also grants its skin
+        achs.forEach(aid => {
+          const ad = ACHIEVEMENTS.find(a => a.id === aid);
+          if (ad && ad.skin && !skins.includes(ad.skin)) skins.push(ad.skin);
+        });
         return {
           ...DEFAULT_SAVE,
           ...s,
-          stars: Math.max(0, Number(s.stars) || 0),
-          prestige: Math.max(0, Number(s.prestige) || 0),
+          stars: 0, prestige: 0,
           bestTime: Math.max(0, Number(s.bestTime) || 0),
           bestWave: Math.max(1, Number(s.bestWave) || 1),
           bestKills: Math.max(0, Number(s.bestKills) || 0),
@@ -1287,8 +1422,19 @@
           pvpWins: Math.max(0, Number(s.pvpWins) || 0),
           pvpKills: Math.max(0, Number(s.pvpKills) || 0),
           difficulty: DIFFICULTIES.some(d => d.id === s.difficulty) ? s.difficulty : "normal",
-          meta: { ...DEFAULT_SAVE.meta, ...(s.meta || {}) },
-          unlockedSkins: Array.isArray(s.unlockedSkins) ? s.unlockedSkins : ["cyan"]
+          meta: { hp: 0, dmg: 0, spd: 0, mag: 0, xp: 0, crit: 0 },
+          achievements: achs,
+          achStats: {
+            ...DEFAULT_ACH_STATS(),
+            ...stRaw,
+            enemyTypes: (stRaw.enemyTypes && typeof stRaw.enemyTypes === "object") ? { ...stRaw.enemyTypes } : {},
+            bossTypes: (stRaw.bossTypes && typeof stRaw.bossTypes === "object") ? { ...stRaw.bossTypes } : {},
+            bossWeapons: (stRaw.bossWeapons && typeof stRaw.bossWeapons === "object") ? { ...stRaw.bossWeapons } : {},
+            synergies: (stRaw.synergies && typeof stRaw.synergies === "object") ? { ...stRaw.synergies } : {},
+            weaponEnemies: (stRaw.weaponEnemies && typeof stRaw.weaponEnemies === "object") ? { ...stRaw.weaponEnemies } : {},
+            weaponBosses: (stRaw.weaponBosses && typeof stRaw.weaponBosses === "object") ? { ...stRaw.weaponBosses } : {}
+          },
+          unlockedSkins: skins
         };
       }
 
@@ -1369,7 +1515,8 @@
         const safeName = lockedCloudUsername || auth.username || (fbUser && fbUser.displayName) || "Игрок";
         return {
           username: safeName,
-          prestige: Math.max(0, Math.floor(Number(save.prestige) || 0)),
+          prestige: 0,
+          achCount: Array.isArray(save.achievements) ? save.achievements.length : 0,
           bestWave: Math.max(1, Math.floor(Number(save.bestWave) || 1)),
           bestKills: Math.max(0, Math.floor(Number(save.bestKills) || 0)),
           bestTime: Math.max(0, Math.floor(Number(save.bestTime) || 0)),
@@ -1393,7 +1540,9 @@
             difficulty: save.difficulty,
             skin: save.skin,
             unlockedSkins: Array.isArray(save.unlockedSkins) ? save.unlockedSkins : ["cyan"],
-            meta: { ...DEFAULT_SAVE.meta, ...(save.meta || {}) }
+            achievements: Array.isArray(save.achievements) ? save.achievements : [],
+            achStats: save.achStats || DEFAULT_ACH_STATS(),
+            meta: { hp: 0, dmg: 0, spd: 0, mag: 0, xp: 0, crit: 0 }
           }
         };
       }
@@ -1582,12 +1731,59 @@
         });
       }
 
-      function allMetaMaxed() {
-        return META_UPGRADES.every(u => (save.meta[u.id] || 0) >= u.max);
+      function allMetaMaxed() { return false; }
+      function getPrestigeDmgBonus() { return 1; }
+      function getPrestigeStarBonus() { return 1; }
+      function getPrestigeXpBonus() { return 1; }
+
+      function ensureAchState() {
+        if (!Array.isArray(save.achievements)) save.achievements = [];
+        if (!save.achStats || typeof save.achStats !== "object") save.achStats = DEFAULT_ACH_STATS();
+        if (!save.achStats.enemyTypes) save.achStats.enemyTypes = {};
+        if (!save.achStats.bossTypes) save.achStats.bossTypes = {};
+        if (!save.achStats.bossWeapons) save.achStats.bossWeapons = {};
+        if (!save.achStats.synergies) save.achStats.synergies = {};
+        if (!save.achStats.weaponEnemies) save.achStats.weaponEnemies = {};
+        if (!save.achStats.weaponBosses) save.achStats.weaponBosses = {};
+        if (!Array.isArray(save.unlockedSkins)) save.unlockedSkins = ["cyan"];
       }
-      function getPrestigeDmgBonus() { return 1 + save.prestige * 0.10; }
-      function getPrestigeStarBonus() { return 1 + save.prestige * 0.15; }
-      function getPrestigeXpBonus() { return 1 + save.prestige * 0.10; }
+      function unlockAchievement(id) {
+        ensureAchState();
+        if (save.achievements.includes(id)) return false;
+        const ach = ACHIEVEMENTS.find(a => a.id === id);
+        if (!ach) return false;
+        save.achievements.push(id);
+        if (ach.skin && !save.unlockedSkins.includes(ach.skin)) save.unlockedSkins.push(ach.skin);
+        if (run) run.newAchs = (run.newAchs || 0) + 1;
+        const rInfo = ACH_RARITIES[ach.rarity] || ACH_RARITIES.common;
+        showToast(`🏆 Ачивка [${rInfo.label}]: ${ach.icon} ${ach.name}! (+скин)`, 3400);
+        try { audio.level(); } catch (_) {}
+        persist(true);
+        return true;
+      }
+      let _achCheckThrottle = 0;
+      function checkAchievements(force = false) {
+        ensureAchState();
+        const now = performance.now();
+        if (!force && now - _achCheckThrottle < 600) return;
+        _achCheckThrottle = now;
+        const st = save.achStats;
+        let unlockedAny = false;
+        for (const a of ACHIEVEMENTS) {
+          if (a.id === "master_spark" || save.achievements.includes(a.id)) continue;
+          try {
+            const [cur, req] = a.prog(st);
+            if (cur >= req) { if (unlockAchievement(a.id)) unlockedAny = true; }
+          } catch (_) {}
+        }
+        // Final mythical achievement check
+        if (!save.achievements.includes("master_spark")) {
+          const nonFinal = ACHIEVEMENTS.length - 1;
+          const have = save.achievements.filter(id => id !== "master_spark").length;
+          if (have >= nonFinal) unlockAchievement("master_spark");
+        }
+        if (unlockedAny && state === "playing" && typeof updateHUD === "function") updateHUD();
+      }
 
       function getDiff(id = save.difficulty) {
         return DIFFICULTIES.find(d => d.id === id) || DIFFICULTIES[0];
@@ -1715,7 +1911,7 @@
         run.overdriveTimer = Math.max(run.overdriveTimer, 7);
         grantXp(Math.round(p.xpNeed * 0.4));
         if (Number.isFinite(bx) && Number.isFinite(by)) burst(bx, by, "#ffd166", 24, 210);
-        showToast(wasDead ? "МАЯК! Ты воскрешён! +5 ★" : "МАЯК ЗАХВАЧЕН! +5 ★ · Команда в строю!", 2800);
+        showToast(wasDead ? "МАЯК! Ты воскрешён!" : "МАЯК ЗАХВАЧЕН! +Опыт · Команда в строю!", 2800);
         run.beacon = null;
       }
       function pickLivingCoopAnchor() {
@@ -1833,7 +2029,12 @@
         } else if (fx.kind === "pool") {
           if (run.pools.length > 90) run.pools.shift();
           run.pools.push({ x: fx.x, y: fx.y, r: fx.r || 27, dmg: 0, life: fx.life || 2.0, tick: 99, visualOnly: true });
-        } else if (fx.kind === "shockwave") {
+        } else if (fx.kind === "clear_bullets" && Array.isArray(run.enemyBullets)) {
+          const _cr = fx.r || 360;
+          run.enemyBullets = run.enemyBullets.filter(b => Math.hypot(b.x - fx.x, b.y - fx.y) > _cr);
+          return;
+        }
+        if (fx.kind === "shockwave") {
           run.shockwaves.push({ x: fx.x, y: fx.y, r: 14, maxR: fx.maxR || 120, life: fx.life || 0.28, maxLife: fx.life || 0.28, color: fx.color || "#38f9d7" });
         }
       }
@@ -1853,17 +2054,46 @@
           audio.boom(); cam.shake = 14; run.hitstop = 0.08;
           earnStars(10, true, true);
           run.rerolls = Math.min(5, run.rerolls + 1);
+          if (!isRoomHost()) {
+            ensureAchState();
+            save.achStats.bossesKilled = (save.achStats.bossesKilled || 0) + 1;
+            const _bid = data && data.bossId;
+            const _bwid = data && data.wid;
+            if (_bid && _bid !== "mirror") {
+              save.achStats.bossTypes[_bid] = true;
+              if (_bwid) {
+                if (!save.achStats.weaponBosses[_bwid]) save.achStats.weaponBosses[_bwid] = {};
+                save.achStats.weaponBosses[_bwid][_bid] = true;
+              }
+            }
+            if (run.player && run.player.weapons) {
+              Object.keys(run.player.weapons).forEach(w => { if (run.player.weapons[w] > 0) save.achStats.bossWeapons[w] = true; });
+            }
+            checkAchievements(true);
+          }
           showToast(`${(data && data.name) || "БОСС"} ПОВЕРЖЕН!`, 2200);
+        } else if (kind === "enemy_kill") {
+          if (!isRoomHost() && data && data.type && data.type !== "mini") {
+            ensureAchState();
+            save.achStats.totalKills = (save.achStats.totalKills || 0) + 1;
+            save.achStats.enemyTypes[data.type] = true;
+            if (data.wid) {
+              if (!save.achStats.weaponEnemies[data.wid]) save.achStats.weaponEnemies[data.wid] = {};
+              save.achStats.weaponEnemies[data.wid][data.type] = true;
+            }
+            checkAchievements(false);
+          }
         } else if (kind === "crystal") {
           audio.gem();
           burst(rx, ry, "#ffd166", 18, 190);
-          addText(rx, ry - 16, "+КРИСТАЛЛ ★", "#ffd166", true);
-          earnStars(2, false, true);
+          addText(rx, ry - 16, "+КРИСТАЛЛ XP", "#38f9d7", true);
+          grantXp(Math.round(run.player.xpNeed * 0.14));
         } else if (kind === "comet") {
           audio.boom();
-          earnStars(5, true, true);
+          grantXp(Math.round(run.player.xpNeed * 0.35));
+          run.overdriveTimer = Math.max(run.overdriveTimer, 5);
           burst(rx, ry, "#ffd166", 28, 250);
-          addText(rx, ry - 20, "КОМЕТА! +5 ★", "#ffd166", true);
+          addText(rx, ry - 20, "КОМЕТА! +XP", "#ffd166", true);
         }
       }
       function applySharedAnomaly(anomId) {
@@ -1927,7 +2157,7 @@
               x: w.comet.x, y: w.comet.y, vx: w.comet.vx, vy: w.comet.vy,
               r: w.comet.r || 15, hp: w.comet.hp, maxHp: w.comet.m, life: w.comet.l
             };
-            showToast("☄️ ЗВЁЗДНАЯ КОМЕТА! Сбей её за +5 ★!", 2400);
+            showToast("☄️ ЗВЁЗДНАЯ КОМЕТА! Сбей её за опыт и аптечку!", 2400);
           }
         } else {
           run.comet = null;
@@ -2115,7 +2345,7 @@
         } else if (msg.type === "kill" && run) {
           if (msg.killerId && msg.killerId === myKey && run.mode === "ffa") {
             const st = typeof msg.stars === "number" ? msg.stars : 4;
-            run.kills++; if (!msg.isBot) save.pvpKills++; earnStars(st, false, false); showToast(`Ты выбил ${msg.victim}! +${st} ★`, 1600);
+            run.kills++; if (!msg.isBot) save.pvpKills++; earnStars(st, false, false); showToast(`Ты выбил ${msg.victim}!`, 1600);
           } else {
             showToast(`${msg.killer} ⚔ ${msg.victim}`, 1500);
           }
@@ -2128,7 +2358,7 @@
           }
         } else if (msg.type === "coop_dmg" && run && run.mode === "coop" && isRoomHost() && msg.eid) {
           const target = run.enemies.find(e => e.id === msg.eid);
-          if (target) damageEnemy(target, msg.dmg || 14);
+          if (target) damageEnemy(target, msg.dmg || 14, msg.kx || 0, msg.ky || 0, false, msg.w || "");
         } else if (msg.type === "coop_prop_use" && run && run.mode === "coop" && msg.pid) {
           markPropUsed(msg.pid);
           if (isRoomHost()) {
@@ -2743,8 +2973,8 @@
                 p2pSendRaw({ type: "coop_team_xp", gid: msg.gid || "", kind: msg.kind || "xp", val: msg.val || 4, ts: now });
                 if (!allP2P) myRef.child("xpPulse").set({ gid: msg.gid || "", kind: msg.kind || "xp", val: msg.val || 4, ts: now }).catch(() => {});
               } else if (msg.type === "coop_dmg" && run && run.mode === "coop") {
-                p2pSendRaw({ type: "coop_dmg", eid: msg.eid || "", dmg: Math.round(msg.dmg || 14), ts: now });
-                if (!allP2P) myRef.child("dmgPulse").set({ eid: msg.eid || "", dmg: Math.round(msg.dmg || 14), ts: now }).catch(() => {});
+                p2pSendRaw({ type: "coop_dmg", eid: msg.eid || "", dmg: Math.round(msg.dmg || 14), w: msg.w || "", kx: Math.round(msg.kx || 0), ky: Math.round(msg.ky || 0), ts: now });
+                if (!allP2P) myRef.child("dmgPulse").set({ eid: msg.eid || "", dmg: Math.round(msg.dmg || 14), w: msg.w || "", kx: Math.round(msg.kx || 0), ky: Math.round(msg.ky || 0), ts: now }).catch(() => {});
               } else if (msg.type === "coop_prop_use" && run && run.mode === "coop") {
                 p2pSendRaw({ type: "coop_prop_use", pid: msg.pid || "", ts: now });
                 if (!allP2P) myRef.child("propPulse").set({ pid: msg.pid || "", ts: now }).catch(() => {});
@@ -3042,7 +3272,7 @@
                   run.kills++;
                   if (!k.isBot) save.pvpKills++;
                   earnStars(kSt, false, false);
-                  showToast(`Ты выбил ${k.victim}! +${kSt} ★`, 1600);
+                  showToast(`Ты выбил ${k.victim}!`, 1600);
                 } else {
                   showToast(`${k.killer} ⚔ ${k.victim}`, 1500);
                 }
@@ -3060,7 +3290,7 @@
               checkEv("dmgPulse", d.dmgPulse, (dp) => {
                 if (run.mode === "coop" && isRoomHost() && dp.eid) {
                   const target = run.enemies.find(e => e.id === dp.eid);
-                  if (target) damageEnemy(target, dp.dmg || 14);
+                  if (target) damageEnemy(target, dp.dmg || 14, dp.kx || 0, dp.ky || 0, false, dp.w || "");
                 }
               });
               checkEv("propPulse", d.propPulse, (pp) => {
@@ -3293,7 +3523,7 @@
         const myKey = getMyPlayerKey();
         const isHost = !activeRoomData || activeRoomData.hostId === myKey;
         const fmtLabel = pvpFormat === "br" ? "Королевская битва" : `${Math.round((Number(pvpFormat) || 120) / 60)} мин`;
-        if (waitRoomMeta) waitRoomMeta.textContent = `Комната: ${currentNetRoom} · ${fmtLabel} · ${fairPlay ? "Честная игра" : "С прокачкой"}`;
+        if (waitRoomMeta) waitRoomMeta.textContent = `Комната: ${currentNetRoom} · ${fmtLabel} · Равные статы`;
         if (waitConnBadge) { waitConnBadge.textContent = "Онлайн ✓ Firestore"; waitConnBadge.style.color = "var(--green)"; }
         const list = [{ id: myKey, name: auth.username || "Гость", isMe: true }];
         for (const pr of peers.values()) list.push({ id: pr.id, name: pr.name || "Игрок", isMe: false });
@@ -3479,7 +3709,7 @@
               // Individual XP bars: gem is only removed for other players, not shared.
             } else if (payload.type === "coop_dmg" && run.mode === "coop" && isRoomHost()) {
               const target = run.enemies.find(e => e.id === payload.eid);
-              if (target) damageEnemy(target, payload.dmg || 14);
+              if (target) damageEnemy(target, payload.dmg || 14, payload.kx || 0, payload.ky || 0, false, payload.w || "");
             } else if (payload.type === "coop_xp" && run.mode === "coop" && !run.spectating && run.player.hp > 0) {
               grantXp(Number(payload.val) || 4);
             } else if (payload.type === "shoot") {
@@ -3496,7 +3726,7 @@
               if (payload.killerId && payload.killerId === myNetId && run.mode === "ffa") {
                 run.kills++;
                 earnStars(4, false, false);
-                showToast(`Ты выбил ${payload.victim}! +4 ★`, 1600);
+                showToast(`Ты выбил ${payload.victim}!`, 1600);
               } else {
                 showToast(`${payload.killer} ⚔ ${payload.victim}`, 1500);
               }
@@ -3622,18 +3852,7 @@
         if (forceSave || (changed && performance.now() - lastPersistTs > 1500)) persist(forceSave);
       }
 
-      function earnStars(baseAmount, showBadge = false, applyDiffMult = true) {
-        if (!run || baseAmount <= 0) return;
-        const mult = (applyDiffMult ? run.diff.starMult : 1) * getPrestigeStarBonus();
-        run.starBankFloat += baseAmount * mult;
-        const whole = Math.floor(run.starBankFloat);
-        if (whole <= 0) return;
-        run.starBankFloat -= whole;
-        run.starsEarned += whole;
-        save.stars += whole;
-        syncRunRecords(false);
-        persist(showBadge);
-      }
+      function earnStars() { /* stars removed — replaced by achievements & skins */ }
 
       // Render Menu Selectors
       function renderDifficultySelector() {
@@ -3642,7 +3861,7 @@
         DIFFICULTIES.forEach(d => {
           const btn = document.createElement("button");
           btn.className = `diff-btn ${d.id}${save.difficulty === d.id ? " active" : ""}`;
-          btn.innerHTML = `<span class="dn">${d.name}</span><span class="dm">×${d.starMult.toFixed(1)} ★</span>`;
+          btn.innerHTML = `<span class="dn">${d.name}</span><span class="dm">${d.badge || d.name}</span>`;
           btn.addEventListener("click", () => { save.difficulty = d.id; persist(false); renderDifficultySelector(); });
           diffGrid.appendChild(btn);
         });
@@ -3686,7 +3905,7 @@
       function refreshMenuStats() {
         document.getElementById("bestTimeVal").textContent = formatTime(save.bestTime);
         document.getElementById("bestWaveVal").textContent = String(save.bestWave);
-        document.getElementById("bankStarsVal").textContent = `${save.stars} ★`;
+        document.getElementById("bankStarsVal").textContent = `${(save.achievements || []).length} / ${ACHIEVEMENTS.length}`;
         document.getElementById("menuUserLabel").textContent = fbUser && auth.username
           ? `☁ ${auth.username}`
           : "💾 Гость · локально";
@@ -3694,8 +3913,7 @@
         if (authBtnEl) authBtnEl.textContent = fbUser ? "👤 Профиль" : "👤 Войти";
         const pb = document.getElementById("menuPrestigeBadge");
         if (save.prestige > 0) {
-          pb.style.display = "inline-block";
-          pb.textContent = `ПР. ${save.prestige} (+${save.prestige * 10}% урона)`;
+          pb.style.display = "none";
         } else {
           pb.style.display = "none";
         }
@@ -3745,16 +3963,16 @@
           anomaly = { ..._pickedA };
           _anomWasRandom = true;
         }
-        let maxHp = isFairPvp ? 120 : (95 + save.meta.hp * 15);
+        let maxHp = isFairPvp ? 120 : 110;
         if (mode !== "ffa" && anomaly.id === "overheat") maxHp = Math.max(55, Math.round(maxHp * 0.85));
-        let startDashMaxCd = isFairPvp ? 2.2 : Math.max(1.6, 2.5 * (1 - save.meta.spd * 0.04));
+        let startDashMaxCd = isFairPvp ? 2.2 : 2.2;
         if (mode !== "ffa" && anomaly.id === "hyper") startDashMaxCd = Math.max(1.1, startDashMaxCd * 0.8);
-        let startSpeed = isFairPvp ? 245 : 232 * (1 + save.meta.spd * 0.05);
+        let startSpeed = isFairPvp ? 245 : 245;
         if (mode !== "ffa" && anomaly.id === "hyper") startSpeed *= 1.18;
-        let startMagnet = 96 * (1 + save.meta.mag * 0.28);
+        let startMagnet = 115;
         if (mode !== "ffa" && anomaly.id === "greed") startMagnet *= 1.3;
-        let startCrit = isFairPvp ? 0.08 : 0.07 + save.meta.crit * 0.05;
-        let startDmgMult = isFairPvp ? 1.0 : (1 + save.meta.dmg * 0.09) * getPrestigeDmgBonus();
+        let startCrit = isFairPvp ? 0.08 : 0.10;
+        let startDmgMult = 1.0;
         if (mode !== "ffa" && anomaly.id === "glass") startDmgMult *= 1.3;
         const startHaste = (mode !== "ffa" && anomaly.id === "overheat") ? 0.82 : 1;
         const startUltMaxCd = (mode !== "ffa" && anomaly.id === "overheat") ? 8.2 : 10;
@@ -3764,7 +3982,7 @@
         run = {
           mode, diff, pvpFormat: mode === "ffa" ? pvpFormat : "coop", isBR,
           time: 0, matchDuration: mode === "ffa" ? (isBR ? 0 : (Number(pvpFormat) || 120)) : 0,
-          wave: 1, kills: 0, deaths: 0, starsEarned: 0, starBankFloat: 0,
+          wave: 1, kills: 0, deaths: 0, starsEarned: 0, starBankFloat: 0, newAchs: 0,
           lastHit: null,
           bossCount: 0, mirrorSpawned: false, nextBossAt: diff.bossEvery, nextEventAt: 28,
           activeEvent: null, spawnTimer: 0.35, hitstop: 0, rerolls: 2,
@@ -3783,7 +4001,7 @@
             ultCd: 0, ultMaxCd: startUltMaxCd, ultActive: 0, ultTick: 0, ultEvolved: false,
             speed: startSpeed,
             magnet: startMagnet,
-            xpMult: (1 + save.meta.xp * 0.12) * getPrestigeXpBonus(),
+            xpMult: 1.0,
             critChance: startCrit,
             armor: 0, regen: 0,
             weapons: startWeapons, passives: {},
@@ -3906,7 +4124,7 @@
         box.innerHTML = `
           <div class="pause-info-row">
             <span class="pause-info-k">🎲 Аномалия забега</span>
-            <div><strong>${an.name}</strong> <span style="color:var(--gold);font-weight:800">(${an.badge || "×1.0 ★"})</span></div>
+            <div><strong>${an.name}</strong> <span style="color:var(--gold);font-weight:800">(${an.badge || "Аномалия"})</span></div>
             <div class="pause-plus">+ ${an.plus || an.desc}</div>
             <div class="pause-minus">− ${an.minus || "—"}</div>
           </div>
@@ -3937,7 +4155,7 @@
           state = "pause";
           document.getElementById("pauseStats").textContent = online
             ? `Пауза · поставил ${auth.username || "Гость"}`
-            : `${run.diff.name} · ☠ ${run.kills} · ★ ${run.starsEarned}`;
+            : `${run.diff.name} · ☠ ${run.kills} · 🏆 ${(save.achievements || []).length}/${ACHIEVEMENTS.length}`;
           const rstBtn = document.getElementById("restartFromPauseBtn");
           if (rstBtn) rstBtn.style.display = run.mode !== "solo" ? "none" : "block";
           updatePauseRunInfo();
@@ -3986,112 +4204,107 @@
       }
 
       function renderShop() {
-        document.getElementById("shopStarsVal").textContent = `${save.stars} ★`;
-        document.getElementById("shopPrestigeVal").textContent = String(save.prestige);
+        ensureAchState();
+        const achCount = save.achievements.length;
+        const achTotal = ACHIEVEMENTS.length;
+        const skCount = save.unlockedSkins.length;
+        const skTotal = SKINS.length;
+        document.getElementById("shopStarsVal").textContent = `${achCount} / ${achTotal}`;
+        document.getElementById("shopPrestigeVal").textContent = `${skCount} / ${skTotal}`;
         document.getElementById("tabMeta").classList.toggle("active", shopTab === "meta");
         document.getElementById("tabSkins").classList.toggle("active", shopTab === "skins");
-        document.getElementById("tabPrestige").classList.toggle("active", shopTab === "prestige");
 
         const container = document.getElementById("shopContent");
         container.innerHTML = "";
 
-        if (shopTab === "prestige") {
-          const ready = allMetaMaxed();
-          const curMaxCount = META_UPGRADES.filter(u => (save.meta[u.id] || 0) >= u.max).length;
-          const box = document.createElement("div");
-          box.className = "prestige-box";
-          box.innerHTML = `
-            <h3>✨ Престиж · Текущий уровень: ${save.prestige}</h3>
-            <p>
-              Текущие постоянные бонусы: <strong>+${save.prestige * 10}% урона</strong>,
-              <strong>+${save.prestige * 15}% звёзд ★</strong>, <strong>+${save.prestige * 10}% опыта</strong>.<br><br>
-              После выкупа всех улучшений (${curMaxCount}/${META_UPGRADES.length}) можно сбросить все улучшения и баланс звёзд,
-              <strong>сохранив все скины</strong>, чтобы получить следующий уровень Престижа и ещё больший бонус!
-            </p>
-            <button class="secondary-btn prestige-btn" id="doPrestigeBtn" style="width:100%" ${ready ? "" : "disabled"}>
-              ${!ready ? `Нужно улучшить всё (${curMaxCount}/${META_UPGRADES.length})` : prestigeConfirm ? "Подтвердить сброс и получить Престиж!" : "✨ Сделать Престиж"}
-            </button>
-          `;
-          container.appendChild(box);
-          const btn = box.querySelector("#doPrestigeBtn");
-          if (ready) {
-            btn.addEventListener("click", () => {
-              if (!prestigeConfirm) {
-                prestigeConfirm = true;
-                renderShop();
-                return;
-              }
-              prestigeConfirm = false;
-              save.prestige += 1;
-              save.stars = 0;
-              save.meta = { hp: 0, dmg: 0, spd: 0, mag: 0, xp: 0, crit: 0 };
-              audio.init(); audio.level();
-              persist(true);
-              showToast(`ПРЕСТИЖ ${save.prestige}! +10% урона, +15% звёзд навсегда!`, 2800);
-              renderShop();
-            });
-          }
+        if (shopTab === "meta") {
+          const sum = document.createElement("div");
+          sum.className = "ach-summary";
+          const pct = Math.round((achCount / achTotal) * 100);
+          sum.innerHTML = `<span>Прогресс: <strong>${pct}%</strong></span><div class="ach-prog-wrap"><div class="ach-prog-fill" style="width:${pct}%"></div></div><span>${achCount}/${achTotal}</span>`;
+          container.appendChild(sum);
+
+          const list = document.createElement("div");
+          list.className = "ach-list";
+          const st = save.achStats;
+          ACHIEVEMENTS.forEach(a => {
+            const done = save.achievements.includes(a.id);
+            const [cur, req] = a.prog(st);
+            const rInfo = ACH_RARITIES[a.rarity] || ACH_RARITIES.common;
+            const sk = SKINS.find(x => x.id === a.skin);
+            const el = document.createElement("div");
+            el.className = `ach-item ${a.rarity}${done ? " unlocked" : ""}`;
+            el.innerHTML = `
+              <div class="ach-top"><span>${done ? "✅ " : ""}${a.icon} ${a.name}</span><span class="rar-tag ${a.rarity}">${rInfo.label}</span></div>
+              <div class="ach-desc">${a.desc}</div>
+              <div class="ach-foot">
+                <span style="color:${done ? "var(--green)" : "var(--muted)"}">${done ? "Получено" : `${Math.min(req, cur)} / ${req}`}</span>
+                <span style="color:${rInfo.color}">🎨 ${sk ? sk.name : "Скин"}</span>
+              </div>`;
+            list.appendChild(el);
+          });
+          container.appendChild(list);
           return;
         }
 
+        // Skins tab (graded by rarity, unlocked by achievements)
         const list = document.createElement("div");
         list.className = "shop-list";
-        if (shopTab === "meta") {
-          META_UPGRADES.forEach(u => {
-            const lvl = save.meta[u.id] || 0;
-            const maxed = lvl >= u.max;
-            const cost = Math.round(u.base + lvl * u.step + lvl * lvl * 8);
-            const el = document.createElement("div");
-            el.className = "shop-item";
-            el.innerHTML = `
-              <div class="shop-item-top"><span>${u.icon} ${u.name}</span><span style="color:var(--cyan)">${lvl}/${u.max}</span></div>
-              <div class="shop-item-desc">${u.desc}</div>
-              <button class="buy-btn ${maxed ? "active" : ""}" ${maxed || save.stars < cost ? "disabled" : ""}>
-                ${maxed ? "Максимум" : `Улучшить · ${cost} ★`}
-              </button>`;
-            if (!maxed) {
-              el.querySelector("button").addEventListener("click", () => {
-                if (save.stars < cost) return;
-                audio.init(); audio.level();
-                save.stars -= cost;
-                save.meta[u.id] = lvl + 1;
-                persist(true);
-                renderShop();
-              });
-            }
-            list.appendChild(el);
-          });
-        } else {
-          SKINS.forEach(s => {
-            const owned = save.unlockedSkins.includes(s.id);
-            const active = save.skin === s.id;
-            const el = document.createElement("div");
-            el.className = "shop-item" + (active ? " equipped" : "");
-            el.innerHTML = `
-              <div class="shop-item-top"><span style="display:flex;align-items:center;gap:7px">
-                <span style="width:15px;height:15px;border-radius:50%;background:${s.id === 'eclipse' ? '#000' : s.core};border:${s.id === 'eclipse' ? '1.5px solid #fff6dc' : '2px solid ' + s.glow};box-shadow:${s.id === 'eclipse' ? '0 0 8px #ffd27d, 0 0 14px rgba(255,170,51,0.75), inset 0 0 2px #fff' : '0 0 10px ' + s.glow + (s.id === 'obsidian' ? ', inset 0 0 4px rgba(255,107,53,0.65)' : '')};display:inline-block;flex-shrink:0"></span>
-                ${s.name}
-              </span></div>
-              <div class="shop-item-desc">${s.desc}</div>
-              <button class="buy-btn ${active ? "active" : owned ? "owned" : ""}" ${(!owned && save.stars < s.price) || active ? "disabled" : ""}>
-                ${active ? "Выбрано" : owned ? "Надеть" : `Купить · ${s.price} ★`}
-              </button>`;
+        list.style.maxHeight = "54vh";
+        list.style.overflowY = "auto";
+        SKINS.forEach(sk => {
+          const owned = save.unlockedSkins.includes(sk.id);
+          const active = save.skin === sk.id;
+          const rInfo = ACH_RARITIES[sk.rarity] || ACH_RARITIES.common;
+          const ach = sk.achId ? ACHIEVEMENTS.find(a => a.id === sk.achId) : null;
+          const el = document.createElement("div");
+          el.className = `shop-item ${sk.rarity}${active ? " equipped" : ""}`;
+          el.innerHTML = `
+            <div class="shop-item-top">
+              <span style="display:flex;align-items:center;gap:8px">
+                <canvas class="skin-preview-cv" data-skin="${sk.id}" width="56" height="56" style="width:42px;height:42px;flex-shrink:0;border-radius:10px;background:rgba(6,10,20,0.75);border:1px solid rgba(255,255,255,0.08)"></canvas>
+                ${sk.name}
+              </span>
+              <span class="rar-tag ${sk.rarity}">${rInfo.label}</span>
+            </div>
+            <div class="shop-item-desc">${sk.desc}${!owned && ach ? `<br><span style="color:${rInfo.color}">🔒 ${ach.icon} ${ach.name}</span>` : ""}</div>
+            <button class="buy-btn ${active ? "active" : owned ? "owned" : ""}" ${!owned || active ? "disabled" : ""}>
+              ${active ? "Выбрано" : owned ? "Надеть" : "Закрыто"}
+            </button>`;
+          if (owned && !active) {
             el.querySelector("button").addEventListener("click", () => {
-              audio.init();
-              if (!owned) {
-                if (save.stars < s.price) return;
-                save.stars -= s.price;
-                save.unlockedSkins.push(s.id);
-                audio.level();
-              } else audio.gem();
-              save.skin = s.id;
+              audio.init(); audio.gem();
+              save.skin = sk.id;
               persist(true);
               renderShop();
             });
-            list.appendChild(el);
-          });
-        }
+          }
+          list.appendChild(el);
+        });
         container.appendChild(list);
+        startSkinPreviewLoop();
+      }
+      let _skinPrevRaf = 0;
+      function startSkinPreviewLoop() {
+        if (_skinPrevRaf) cancelAnimationFrame(_skinPrevRaf);
+        const tick = (ts) => {
+          const shopEl = document.getElementById("shopOverlay");
+          if (!shopEl || shopEl.classList.contains("hidden") || shopTab !== "skins") { _skinPrevRaf = 0; return; }
+          const t = ts * 0.001;
+          const cvs = shopEl.querySelectorAll("canvas.skin-preview-cv");
+          if (!cvs.length) { _skinPrevRaf = 0; return; }
+          for (const cv of cvs) {
+            const sk = SKINS.find(x => x.id === cv.dataset.skin) || SKINS[0];
+            const c = cv.getContext("2d");
+            c.clearRect(0, 0, cv.width, cv.height);
+            c.save();
+            c.translate(cv.width / 2, sk.rarity === "mythic" ? cv.height / 2 + 5 : cv.height / 2);
+            drawSkinOrb(c, sk, 9, t);
+            c.restore();
+          }
+          _skinPrevRaf = requestAnimationFrame(tick);
+        };
+        _skinPrevRaf = requestAnimationFrame(tick);
       }
 
       // === ACCOUNT / AUTH & STANDALONE LEADERBOARD (Supabase) ===
@@ -4227,22 +4440,23 @@
           body.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:10px">Firebase не загрузился. Войди в аккаунт для отображения таблицы рекордов.</div>`;
           return;
         }
-        fbLbUnsub = fbDb.collection("players").orderBy("prestige", "desc").limit(100).onSnapshot((snap) => {
+        fbLbUnsub = fbDb.collection("players").orderBy("bestWave", "desc").limit(100).onSnapshot((snap) => {
           const items = [];
           snap.forEach(doc => {
             const d = doc.data() || {};
             if (typeof d.username !== "string" || !d.username.trim()) return;
+            const ac = typeof d.achCount === "number" ? d.achCount : (d.save && Array.isArray(d.save.achievements) ? d.save.achievements.length : 0);
             items.push({
               id: doc.id,
               username: d.username.trim(),
-              prestige: Number(d.prestige) || 0,
+              achCount: ac,
               bestWave: Number(d.bestWave) || 1,
               bestKills: Number(d.bestKills) || 0,
               bestTime: Number(d.bestTime) || 0
             });
           });
           items.sort((a, b) =>
-            b.prestige - a.prestige ||
+            b.achCount - a.achCount ||
             b.bestWave - a.bestWave ||
             b.bestKills - a.bestKills ||
             b.bestTime - a.bestTime
@@ -4253,9 +4467,9 @@
             const rankCell = isLeader ? `<span class="lb-crown" title="Лидер">👑</span>` : `${i + 1}`;
             const rowClass = isLeader ? ' class="leader-row"' : "";
             const rowStyle = isMe ? "color:var(--gold);font-weight:800" : (isLeader ? "font-weight:800" : "");
-            return `<tr${rowClass} style="${rowStyle}"><td>${rankCell}</td><td>${escapeHtml(p.username)}</td><td>${p.prestige}</td><td>${p.bestWave}</td><td>${p.bestKills}</td><td>${formatTime(p.bestTime)}</td></tr>`;
+            return `<tr${rowClass} style="${rowStyle}"><td>${rankCell}</td><td>${escapeHtml(p.username)}</td><td>🏆 ${p.achCount}</td><td>${p.bestWave}</td><td>${p.bestKills}</td><td>${formatTime(p.bestTime)}</td></tr>`;
           }).join("");
-          body.innerHTML = `<table class="lb-table"><thead><tr><th>#</th><th>Игрок</th><th>Пр.</th><th>Волна</th><th>Киллы</th><th>Время</th></tr></thead><tbody>${rows || '<tr><td colspan="6">Пока пусто</td></tr>'}</tbody></table>`;
+          body.innerHTML = `<table class="lb-table"><thead><tr><th>#</th><th>Игрок</th><th>Ачивки</th><th>Волна</th><th>Киллы</th><th>Время</th></tr></thead><tbody>${rows || '<tr><td colspan="6">Пока пусто</td></tr>'}</tbody></table>`;
         }, (err) => {
           console.warn("Leaderboard error:", err);
           body.innerHTML = `<div style="font-size:12px;color:var(--crimson);padding:10px">Нет доступа к Firestore. Проверь правила Rules в Firebase Console.</div>`;
@@ -4292,11 +4506,20 @@
           [pool[i], pool[j]] = [pool[j], pool[i]];
         }
         if (pool.length === 0) {
-          return [
-            { kind: "bonus_dmg", id: "bonus_dmg", icon: "💥", title: "Мощь +8%", desc: "Усиление урона.", lvlText: "МАКС", rarity: "epic" },
-            { kind: "bonus_stars", id: "bonus_stars", icon: "⭐", title: "+6 ★ в банк", desc: "Сразу в копилку.", lvlText: "НАГРАДА", rarity: "evo" },
-            { kind: "heal", id: "heal", icon: "💖", title: "Починка +25 HP", desc: "Восстановление HP.", lvlText: "БОНУС", rarity: "rare" }
+          const endPool = [
+            { kind: "end_heal", id: "end_heal", icon: "💖", title: "Перевязка +30 HP", desc: "Восстанавливает 30 HP и снимает ранение (без роста макс. HP).", lvlText: "ТАКТИКА", rarity: "rare" },
+            { kind: "end_shield", id: "end_shield", icon: "🛡️", title: "Сброс щита", desc: "Мгновенно заряжает щит и даёт 1.5с неуязвимости.", lvlText: "ТАКТИКА", rarity: "rare" },
+            { kind: "end_overdrive", id: "end_overdrive", icon: "⚡", title: "Форсаж 6с", desc: "Временная перегрузка скорости и стрельбы на 6с (не стакается).", lvlText: "БУСТ", rarity: "evo" },
+            { kind: "end_nova", id: "end_nova", icon: "🌊", title: "Импульс отброса", desc: "Волна 360px: стирает вражеские пули и отбрасывает толпу.", lvlText: "БУСТ", rarity: "evo" },
+            { kind: "end_vacuum", id: "end_vacuum", icon: "🧲", title: "Стяжка поля", desc: "Притягивает весь лут на арене к игроку.", lvlText: "ТАКТИКА", rarity: "common" },
+            { kind: "end_dash_boost", id: "end_dash_boost", icon: "💨", title: "Ускорение 5с", desc: "Обнуляет КД рывка и даёт эффект зоны ускорения на 5с.", lvlText: "ТАКТИКА", rarity: "common" },
+            { kind: "end_reroll", id: "end_reroll", icon: "🎲", title: "Тактический резерв", desc: "+1 реролл (до 5) и быстрое восстановление +15 HP.", lvlText: "ТАКТИКА", rarity: "rare" }
           ];
+          for (let i = endPool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [endPool[i], endPool[j]] = [endPool[j], endPool[i]];
+          }
+          return endPool.slice(0, 3);
         }
         return pool.slice(0, 3);
       }
@@ -4402,6 +4625,12 @@
         }
         if (c.kind === "weapon") {
           p.weapons[c.id] = (p.weapons[c.id] || 0) + 1;
+          if (p.weapons[c.id] >= 5) {
+            ensureAchState();
+            save.achStats.maxedWeapon = true;
+            if (playerHasAllWeaponsMaxed()) save.achStats.all4Maxed = true;
+            checkAchievements(true);
+          }
           if (run.mode !== "ffa" && p.weapons[c.id] >= 3) {
             if (!Array.isArray(run.lv3Order)) run.lv3Order = [];
             if (!run.lv3Order.includes(c.id)) {
@@ -4409,10 +4638,15 @@
               const _idx = run.lv3Order.length;
               if (_idx === 2 || _idx === 4) {
                 const _a = run.lv3Order[_idx - 2], _b = run.lv3Order[_idx - 1];
-                const _sd = SYNERGY_DEFS[synKey(_a, _b)];
+                const _sk = synKey(_a, _b);
+                const _sd = SYNERGY_DEFS[_sk];
+                ensureAchState();
+                save.achStats.synergies[_sk] = true;
+                save.achStats.maxSynsRun = Math.max(save.achStats.maxSynsRun || 0, Math.floor(_idx / 2));
                 const _sn = _sd ? `${_sd.icon} ${_sd.name}` : `${SYN_SHORT[_a] || _a}-${SYN_SHORT[_b] || _b}`;
                 showToast(`✨ СИНЕРГИЯ №${_idx / 2}: ${_sn}!`, 2800);
                 burst(p.x, p.y, "#ffd166", 20, 190);
+                checkAchievements(true);
               }
             }
           }
@@ -4428,9 +4662,44 @@
           if (c.id === "armor") p.armor = Math.min(0.38, p.armor + 0.07);
           if (c.id === "regen") p.regen = Math.min(4.2, p.regen + 0.85);
           if (c.id === "shield_proc") { p.shieldReady = true; p.shieldCd = 0; }
-        } else if (c.kind === "bonus_dmg") p.dmgMult += 0.08;
-        else if (c.kind === "bonus_stars") earnStars(6, true, true);
-        else { p.hp = Math.min(p.maxHp, p.hp + 25); p.woundTimer = 0; }
+        } else if (c.kind === "end_heal") {
+          p.hp = Math.min(p.maxHp, p.hp + 30); p.woundTimer = 0;
+        } else if (c.kind === "end_shield") {
+          p.shieldReady = true; p.shieldCd = 0; p.invuln = Math.max(p.invuln || 0, 1.5); p.woundTimer = 0;
+          synSendShockwave(p.x, p.y, 120, "#7dd3fc", 0.35);
+        } else if (c.kind === "end_overdrive" || c.kind === "bonus_stars") {
+          run.overdriveTimer = Math.max(run.overdriveTimer, c.kind === "end_overdrive" ? 6 : 5);
+        } else if (c.kind === "end_nova") {
+          const _nr = 360;
+          const _ndmg = 55 + run.wave * 5;
+          synSendShockwave(p.x, p.y, _nr, "#38bdf8", 0.45);
+          if (run.mode === "coop" && !isRoomHost() && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_fx", kind: "clear_bullets", x: Math.round(p.x), y: Math.round(p.y), r: _nr }));
+          burst(p.x, p.y, "#38bdf8", 28, 300);
+          if (Array.isArray(run.enemyBullets)) {
+            run.enemyBullets = run.enemyBullets.filter(b => Math.hypot(b.x - p.x, b.y - p.y) > _nr);
+          }
+          for (const e of run.enemies) {
+            const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1;
+            if (d <= _nr) {
+              const k = e.boss ? 0 : (1 - d / _nr) * 340;
+              damageEnemy(e, _ndmg, (dx / d) * k, (dy / d) * k, true);
+            }
+          }
+          audio.boom();
+        } else if (c.kind === "end_vacuum") {
+          for (const g of run.gems) { g.magnetized = true; g.x += (p.x - g.x) * 0.65; g.y += (p.y - g.y) * 0.65; }
+          if (Array.isArray(run.pickups)) {
+            for (const pk of run.pickups) { pk.x += (p.x - pk.x) * 0.65; pk.y += (p.y - pk.y) * 0.65; }
+          }
+          synSendShockwave(p.x, p.y, 190, "#a78bfa", 0.35);
+        } else if (c.kind === "end_dash_boost") {
+          p.dashCd = 0; run.speedBuffTimer = Math.max(run.speedBuffTimer || 0, 5.0);
+        } else if (c.kind === "end_reroll") {
+          run.rerolls = Math.min(5, run.rerolls + 1);
+          p.hp = Math.min(p.maxHp, p.hp + 15); p.woundTimer = 0;
+        } else {
+          p.hp = Math.min(p.maxHp, p.hp + 25); p.woundTimer = 0;
+        }
 
         renderWeaponsHUD(); updateHUD(); audio.gem();
         if (run.pendingLevels > 0) { run.pendingLevels--; renderLevelUpCards(); return; }
@@ -4482,7 +4751,7 @@
         waveChip.textContent = run.mode === "ffa" ? `АРЕНА` : `ВОЛНА ${run.wave}`;
         timeChip.textContent = (run.mode === "ffa" && !run.isBR) ? formatTime(Math.max(0, run.matchDuration - run.time)) : formatTime(run.time);
         killsChip.textContent = `☠ ${run.kills}`;
-        starsChip.textContent = `★ ${run.starsEarned}`;
+        starsChip.textContent = `🏆 ${(save.achievements || []).length}/${ACHIEVEMENTS.length}`;
 
         if (run.combo >= 4 && run.comboTimer > 0) {
           comboPill.style.display = "inline-flex";
@@ -4525,7 +4794,7 @@
             const ct = run.contract;
             const curP = ct.type === "survive" ? Math.floor(ct.prog) : ct.prog;
             contractPill.style.display = "inline-flex";
-            contractPill.textContent = `🎯 ${ct.label}: ${Math.min(ct.target, curP)}/${ct.target} (+${ct.reward}★)`;
+            contractPill.textContent = `🎯 ${ct.label}: ${Math.min(ct.target, curP)}/${ct.target}`;
           } else {
             contractPill.style.display = "none";
           }
@@ -4718,7 +4987,7 @@
         document.getElementById("goKillsLabel").textContent = run.mode === "ffa" ? "Фрагов" : "Врагов";
         document.getElementById("goTime").textContent = formatTime(run.time);
         document.getElementById("goKills").textContent = String(run.kills);
-        document.getElementById("goStars").textContent = `+${run.starsEarned} ★`;
+        document.getElementById("goStars").textContent = `+${run.newAchs || 0} 🏆`;
         const paBtn = document.getElementById("playAgainBtn");
         if (paBtn) paBtn.style.display = run.mode !== "solo" ? "none" : "block";
         gameOverOverlay.classList.remove("hidden");
@@ -4756,7 +5025,7 @@
           } else {
             audio.gem();
             burst(pr.x, pr.y, "#ffd166", 18, 190);
-            addText(pr.x, pr.y - 16, "+КРИСТАЛЛ ★", "#ffd166", true);
+            addText(pr.x, pr.y - 16, "+КРИСТАЛЛ XP", "#38f9d7", true);
             earnStars(2, false, true);
           }
           for (let k = 0; k < 4; k++) {
@@ -4786,9 +5055,10 @@
             if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_reward", kind: "comet", data: { id: String(rTs), x: Math.round(cm.x), y: Math.round(cm.y) }, ts: rTs }));
           } else {
             audio.boom();
-            earnStars(5, true, true);
+            grantXp(Math.round(run.player.xpNeed * 0.35));
+            run.overdriveTimer = Math.max(run.overdriveTimer, 5);
             burst(cm.x, cm.y, "#ffd166", 28, 250);
-            addText(cm.x, cm.y - 20, "КОМЕТА! +5 ★", "#ffd166", true);
+            addText(cm.x, cm.y - 20, "КОМЕТА! +XP", "#ffd166", true);
           }
           run.pickups.push({ id: `pk_${++_gemSeq}`, x: cm.x, y: cm.y, kind: "med", life: 16 });
           run.comet = null;
@@ -4827,7 +5097,8 @@
         return best;
       }
 
-      function damageEnemy(e, rawDmg, knockX = 0, knockY = 0, ignoreShield = false) {
+      function damageEnemy(e, rawDmg, knockX = 0, knockY = 0, ignoreShield = false, weaponId = "") {
+        if (weaponId && e) e.lastHitWeapon = weaponId;
         if (e.hp <= 0) return;
         if (e.type === "boss" || e.isBoss) { run.activeBossId = e.id || null; run.activeBossRef = e; }
         const p = run.player;
@@ -4892,7 +5163,7 @@
           e.flash = 0.08;
           addText(e.x + (Math.random() - 0.5) * 14, e.y - e.r - 4, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? "#ffd166" : "#fff", isCrit);
           if (e.id && ws && ws.readyState === 1) {
-            ws.send(JSON.stringify({ type: "coop_dmg", eid: e.id, dmg }));
+            ws.send(JSON.stringify({ type: "coop_dmg", eid: e.id, dmg, w: weaponId || "", kx: Math.round(knockX || 0), ky: Math.round(knockY || 0) }));
           }
           return;
         }
@@ -4910,7 +5181,35 @@
       function killEnemy(e) {
         if (run && run.mode === "coop" && !isRoomHost()) return;
         run.kills++; run.combo++; run.comboTimer = 3.0;
+        ensureAchState();
+        save.achStats.totalKills = (save.achStats.totalKills || 0) + 1;
+        if (run.combo > (save.achStats.maxCombo || 0)) save.achStats.maxCombo = run.combo;
         const isBoss = e.type === "boss";
+        const _kw = e.lastHitWeapon || "";
+        if (!isBoss && e.type && e.type !== "mini") {
+          save.achStats.enemyTypes[e.type] = true;
+          if (_kw) {
+            if (!save.achStats.weaponEnemies[_kw]) save.achStats.weaponEnemies[_kw] = {};
+            save.achStats.weaponEnemies[_kw][e.type] = true;
+          }
+          if (run.mode === "coop" && isRoomHost() && ws && ws.readyState === 1) {
+            ws.send(JSON.stringify({ type: "coop_reward", kind: "enemy_kill", data: { id: e.id || String(Date.now()), type: e.type, wid: _kw }, ts: Date.now() }));
+          }
+        }
+        if (isBoss) {
+          save.achStats.bossesKilled = (save.achStats.bossesKilled || 0) + 1;
+          if (e.bossDef && e.bossDef.id && e.bossDef.id !== "mirror") {
+            save.achStats.bossTypes[e.bossDef.id] = true;
+            if (_kw) {
+              if (!save.achStats.weaponBosses[_kw]) save.achStats.weaponBosses[_kw] = {};
+              save.achStats.weaponBosses[_kw][e.bossDef.id] = true;
+            }
+          }
+          if (run.player && run.player.weapons) {
+            Object.keys(run.player.weapons).forEach(wid => { if (run.player.weapons[wid] > 0) save.achStats.bossWeapons[wid] = true; });
+          }
+        }
+        checkAchievements(isBoss);
         burst(e.x, e.y, isBoss ? e.bossDef.color : e.elite ? "#ffe066" : e.color, isBoss ? 40 : e.elite ? 20 : 10, isBoss ? 270 : 150);
         audio.hit();
         if (e.type === "splitter") {
@@ -4921,8 +5220,9 @@
         if (isBoss) {
           const rTs = Date.now();
           if (run.mode === "coop") {
-            applyCoopReward("boss", { id: e.id || String(rTs), name: e.bossDef.name, x: Math.round(e.x), y: Math.round(e.y) }, rTs);
-            if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_reward", kind: "boss", data: { id: e.id || String(rTs), name: e.bossDef.name, x: Math.round(e.x), y: Math.round(e.y) }, ts: rTs }));
+            const _bData = { id: e.id || String(rTs), name: e.bossDef.name, bossId: (e.bossDef && e.bossDef.id) || "", wid: e.lastHitWeapon || "", x: Math.round(e.x), y: Math.round(e.y) };
+            applyCoopReward("boss", _bData, rTs);
+            if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_reward", kind: "boss", data: _bData, ts: rTs }));
           } else {
             audio.boom(); cam.shake = 14; run.hitstop = 0.08;
             earnStars(10, true, true); run.rerolls = Math.min(5, run.rerolls + 1);
@@ -5248,6 +5548,8 @@
         let leveled = false;
         while (p.xp >= p.xpNeed) {
           p.xp -= p.xpNeed; p.lvl++; p.xpNeed = calcXpNeed(p.lvl);
+          ensureAchState();
+          if (p.lvl > (save.achStats.maxLvl || 1)) { save.achStats.maxLvl = p.lvl; checkAchievements(true); }
           if (!leveled) leveled = true; else run.pendingLevels++;
         }
         if (leveled && state === "playing" && run.mode !== "ffa") openLevelUp();
@@ -5363,7 +5665,7 @@
             if (run.time > 3 && (run.bots.length > 0 || peers.size > 0)) {
               if (!run.spectating && p.hp > 0 && aliveOthers.length === 0) {
                 save.pvpWins++; save.pvpKills += run.kills; earnStars(15, true, false); persist(true);
-                finishMatch("ПОБЕДА В КБ!", `Последний выживший · ${run.kills} фрагов · +15 ★`);
+                checkAchievements(true); finishMatch("ПОБЕДА В КБ!", `Последний выживший · ${run.kills} фрагов`);
                 return;
               }
               if (run.spectating && aliveOthers.length <= 1) {
@@ -5381,14 +5683,14 @@
             if (won) { save.pvpWins++; earnStars(12, true, false); }
             save.pvpKills += run.kills;
             persist(true);
-            finishMatch(won ? "ПОБЕДА В PVP!" : "МАТЧ ОКОНЧЕН", won ? "Ты занял 1-е место и получил +12 ★!" : `Твой счёт: ${run.kills} фрагов`);
+            checkAchievements(true); finishMatch(won ? "ПОБЕДА В PVP!" : "МАТЧ ОКОНЧЕН", won ? "Ты занял 1-е место!" : `Твой счёт: ${run.kills} фрагов`);
             return;
           }
         }
 
         // Autosave
         run.saveTimer += dt;
-        if (run.saveTimer >= 2.5) { run.saveTimer = 0; syncRunRecords(false); }
+        if (run.saveTimer >= 2.5) { run.saveTimer = 0; syncRunRecords(false); checkAchievements(false); }
 
         // WS state sync (20Hz) + lobby heartbeat + Coop host world sync
         if (ws && ws.readyState === 1) {
@@ -5656,7 +5958,18 @@
         // PvE systems (Solo + Coop)
         if (run.mode !== "ffa") {
           const newWave = 1 + Math.floor(run.time / 25);
-          if (newWave > run.wave) { run.wave = newWave; earnStars(1.5, false, true); syncRunRecords(true); showToast(`ВОЛНА ${run.wave}!`, 1700); }
+          if (newWave > run.wave) {
+            run.wave = newWave;
+            ensureAchState();
+            if (run.wave >= 10) {
+              if (run.diff.id === "veteran") save.achStats.vetW10 = true;
+              if (run.diff.id === "nightmare") save.achStats.nmW10 = true;
+              if (run.diff.id === "hell") save.achStats.hellW10 = true;
+            }
+            syncRunRecords(true);
+            checkAchievements(true);
+            showToast(`ВОЛНА ${run.wave}!`, 1700);
+          }
           if (run.time >= run.nextBossAt) {
             run.nextBossAt += run.diff.bossEvery;
             if (run.mirrorSpawned && p.lvl > 70) {
@@ -5689,7 +6002,7 @@
               run.beacon = { x: _ancB.x + Math.cos(a) * 200, y: _ancB.y + Math.sin(a) * 200, r: 68, progress: 0, life: 16 };
               showToast("МАЯК! Удержи круг 3.5с!", 2200);
             } else {
-              run.activeEvent = { type: pick, timer: pick === "swarm" ? 10 : 9, label: pick === "swarm" ? "⚠ РОЙ" : pick === "storm" ? "⚡ БУРЯ" : "★ ЗВЁЗДНЫЙ ДОЖДЬ", tick: 0.3 };
+              run.activeEvent = { type: pick, timer: pick === "swarm" ? 10 : 9, label: pick === "swarm" ? "⚠ РОЙ" : pick === "storm" ? "⚡ БУРЯ" : "☄️ МЕТЕОРНЫЙ ДОЖДЬ", tick: 0.3 };
               showToast(run.activeEvent.label, 2000);
             }
           }
@@ -5780,7 +6093,7 @@
                 run.eBullets.splice(bi, 1);
               }
             }
-            for (const e of run.enemies) if ((e.orbitCd || 0) <= 0 && Math.hypot(e.x - ox, e.y - oy) < e.r + 14) { e.orbitCd = 0.28; damageEnemy(e, 16 + lv * 8); }
+            for (const e of run.enemies) if ((e.orbitCd || 0) <= 0 && Math.hypot(e.x - ox, e.y - oy) < e.r + 14) { e.orbitCd = 0.28; damageEnemy(e, 16 + lv * 8, 0, 0, false, "orbit"); }
             if (run.comet && (run.comet.orbitCd || 0) <= 0 && Math.hypot(run.comet.x - ox, run.comet.y - oy) < run.comet.r + 14) { run.comet.orbitCd = 0.28; damageComet(16 + lv * 8); }
             for (let pi = run.props.length - 1; pi >= 0; pi--) {
               const pr = run.props[pi];
@@ -5801,7 +6114,7 @@
                 px0 = cur.x; py0 = cur.y;
                 if (cur === run.comet) damageComet(_chainDmg);
                 else if (cur.kind === "crystal") damageCrystal(cur, _chainDmg);
-                else damageEnemy(cur, _chainDmg, 0, 0, true);
+                else damageEnemy(cur, _chainDmg, 0, 0, true, "chain");
                 let next = null, nd = 220 * 220;
                 for (const e of run.enemies) { if (hit.has(e) || e.hp <= 0) continue; const d = (e.x - px0) ** 2 + (e.y - py0) ** 2; if (d < nd) { nd = d; next = e; } }
                 if (run.comet && !hit.has(run.comet) && run.comet.hp > 0) { const d = (run.comet.x - px0) ** 2 + (run.comet.y - py0) ** 2; if (d < nd) { nd = d; next = run.comet; } }
@@ -5825,7 +6138,7 @@
                 run.beams.push({ x1: p.x, y1: p.y, x2: _rx2, y2: _ry2, color: "#ff9f1c", width: _railW, life: 0.22 });
                 if (run.mode === "coop" && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_fx", kind: "beam", x1: Math.round(p.x), y1: Math.round(p.y), x2: Math.round(_rx2), y2: Math.round(_ry2), color: "#ff9f1c", width: _railW, life: 0.22 }));
                 const dx = Math.cos(a), dy = Math.sin(a);
-                for (const e of run.enemies) { const vx = e.x - p.x, vy = e.y - p.y, proj = vx * dx + vy * dy; if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= e.r + 14 + lv * 2) damageEnemy(e, _railDmg, 0, 0, true); }
+                for (const e of run.enemies) { const vx = e.x - p.x, vy = e.y - p.y, proj = vx * dx + vy * dy; if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= e.r + 14 + lv * 2) damageEnemy(e, _railDmg, 0, 0, true, "rail"); }
                 if (run.comet) { const vx = run.comet.x - p.x, vy = run.comet.y - p.y, proj = vx * dx + vy * dy; if (proj >= 0 && proj <= 620 && Math.abs(vx * -dy + vy * dx) <= run.comet.r + 14 + lv * 2) damageComet(_railDmg); }
                 for (let pi = run.props.length - 1; pi >= 0; pi--) {
                   const pr = run.props[pi];
@@ -5972,7 +6285,7 @@
               if (e.hp <= 0 || b.hitIds.has(e)) continue;
               if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + b.r) {
                 b.hitIds.add(e);
-                damageEnemy(e, b.dmg);
+                damageEnemy(e, b.dmg, 0, 0, false, "pulse");
                 if (e.hp <= 0 && b.fromBot) b.fromBot.kills++;
                 b.pierce--; if (b.pierce <= 0) { remove = true; break; }
               }
@@ -5992,7 +6305,7 @@
                   if (bot.hp <= 0) {
                     bot.respawn = run.isBR ? 999999 : 3.0; run.kills++; earnStars(2, false, false);
                     burst(bot.x, bot.y, bot.color, 20, 200);
-                    showToast(`Ты выбил ${bot.name}! +2 ★`, 1300);
+                    showToast(`Ты выбил ${bot.name}!`, 1300);
                   }
                 }
                 remove = true; break;
@@ -6149,7 +6462,7 @@
             burst(m.x, m.y, m.mega ? "#b388ff" : "#ff9f1c", m.mega ? 30 : 22, m.mega ? 270 : 220);
             if (!m.visualOnly) {
               const mDmg = Math.round(m.dmg);
-              for (const e of run.enemies) if (Math.hypot(e.x - m.x, e.y - m.y) <= m.r + e.r) damageEnemy(e, mDmg);
+              for (const e of run.enemies) if (Math.hypot(e.x - m.x, e.y - m.y) <= m.r + e.r) damageEnemy(e, mDmg, 0, 0, false, "mine");
               if (run.comet && Math.hypot(run.comet.x - m.x, run.comet.y - m.y) <= m.r + run.comet.r) damageComet(mDmg);
               for (let pi = run.props.length - 1; pi >= 0; pi--) {
                 const pr = run.props[pi];
@@ -6194,7 +6507,7 @@
           const pl = run.pools[i]; pl.life -= dt; pl.tick -= dt;
           if (!pl.visualOnly && pl.tick <= 0) {
             pl.tick = 0.35;
-            for (const e of run.enemies) if (Math.hypot(e.x - pl.x, e.y - pl.y) <= pl.r + e.r) damageEnemy(e, pl.dmg);
+            for (const e of run.enemies) if (Math.hypot(e.x - pl.x, e.y - pl.y) <= pl.r + e.r) damageEnemy(e, pl.dmg, 0, 0, false, "trail");
             if (run.comet && Math.hypot(run.comet.x - pl.x, run.comet.y - pl.y) <= pl.r + run.comet.r) damageComet(pl.dmg);
             for (let pi = run.props.length - 1; pi >= 0; pi--) {
               const pr = run.props[pi];
@@ -6260,7 +6573,7 @@
               if (!g.id && isRoomHost()) g.id = `g_${++_gemSeq}`;
               if (g.id) markGemCollected(g.id);
             }
-            if (g.kind === "star") { earnStars(1, false, true); addText(p.x, p.y - 20, "+★", "#ffd166"); }
+            if (g.kind === "star") { grantXp(Math.max(8, g.val || 10)); addText(p.x, p.y - 20, "+XP", "#38f9d7"); }
             else grantXp(g.val);
             if (run.mode === "coop" && g.id && ws && ws.readyState === 1) {
               ws.send(JSON.stringify({ type: "coop_team_xp", gid: g.id, kind: g.kind || "xp", val: g.val || 4 }));
@@ -6403,7 +6716,7 @@
             x: sx, y: sy, vx: Math.cos(angTo) * 175, vy: Math.sin(angTo) * 175,
             r: 15, hp: 55 + run.wave * 14, maxHp: 55 + run.wave * 14, life: 9.5
           };
-          showToast("☄️ ЗВЁЗДНАЯ КОМЕТА! Сбей её за +5 ★!", 2400);
+          showToast("☄️ ЗВЁЗДНАЯ КОМЕТА! Сбей её за опыт и аптечку!", 2400);
         }
         if (run.comet) {
           const cm = run.comet;
@@ -6428,6 +6741,116 @@
       }
 
       // Render
+      function drawSkinOrb(c, sk, r, t) {
+        if (!sk) sk = SKINS[0];
+        if (sk.id === "eclipse") { drawEclipseDisk(c, r, t); return; }
+        const rar = sk.rarity || "common";
+        if (rar === "mythic") {
+          const hue = (t * 60) % 360;
+          const col1 = `hsl(${hue},95%,68%)`, col2 = `hsl(${(hue + 140) % 360},95%,68%)`;
+          c.save();
+          c.rotate(t * 1.1);
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            const len = r * (2.0 + 0.35 * Math.sin(t * 4 + i));
+            c.strokeStyle = i % 2 === 0 ? col1 : col2;
+            c.lineWidth = 2.5;
+            c.beginPath(); c.moveTo(Math.cos(a) * r, Math.sin(a) * r); c.lineTo(Math.cos(a) * len, Math.sin(a) * len); c.stroke();
+          }
+          c.restore();
+          c.save();
+          c.strokeStyle = col1; c.lineWidth = 2; c.setLineDash([6, 5]);
+          c.beginPath(); c.arc(0, 0, r + 9, t * 1.6, t * 1.6 + Math.PI * 2); c.stroke();
+          c.strokeStyle = col2;
+          c.beginPath(); c.arc(0, 0, r + 14, -t * 1.2, -t * 1.2 + Math.PI * 2); c.stroke();
+          c.setLineDash([]);
+          c.restore();
+          c.fillStyle = col1; c.shadowColor = col2; c.shadowBlur = 24;
+          c.beginPath(); c.arc(0, 0, r + 3, 0, Math.PI * 2); c.fill();
+          c.shadowBlur = 0; c.fillStyle = "#ffffff";
+          c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
+          // Animated golden-prismatic crown on top of the Mythic skin
+          const bob = Math.sin(t * 3.4) * (r * 0.1);
+          const cw = r * 1.15;
+          const ch = r * 0.85;
+          const cy = -(r + 3) + bob;
+          c.save();
+          const cg = c.createLinearGradient(0, cy - ch, 0, cy);
+          cg.addColorStop(0, "#fff8c4");
+          cg.addColorStop(0.55, "#ffd166");
+          cg.addColorStop(1, "#d97706");
+          c.fillStyle = cg;
+          c.strokeStyle = "#78350f";
+          c.lineWidth = Math.max(1.1, r * 0.09);
+          c.shadowColor = "#ffd166";
+          c.shadowBlur = 12;
+          c.beginPath();
+          c.moveTo(-cw * 0.72, cy);
+          c.lineTo(-cw * 0.88, cy - ch * 0.82);
+          c.lineTo(-cw * 0.32, cy - ch * 0.38);
+          c.lineTo(0, cy - ch * 1.12);
+          c.lineTo(cw * 0.32, cy - ch * 0.38);
+          c.lineTo(cw * 0.88, cy - ch * 0.82);
+          c.lineTo(cw * 0.72, cy);
+          c.closePath();
+          c.fill();
+          c.stroke();
+          // Jewels on crown tips
+          c.shadowBlur = 8;
+          const _jr = Math.max(1.5, r * 0.16);
+          c.fillStyle = "#38f9d7"; c.shadowColor = "#38f9d7";
+          c.beginPath(); c.arc(-cw * 0.82, cy - ch * 0.84, _jr * 0.85, 0, Math.PI * 2); c.fill();
+          c.fillStyle = col1; c.shadowColor = col1;
+          c.beginPath(); c.arc(0, cy - ch * 1.12, _jr * 1.05, 0, Math.PI * 2); c.fill();
+          c.fillStyle = "#c084fc"; c.shadowColor = "#c084fc";
+          c.beginPath(); c.arc(cw * 0.82, cy - ch * 0.84, _jr * 0.85, 0, Math.PI * 2); c.fill();
+          // Base band highlight
+          c.shadowBlur = 0;
+          c.strokeStyle = "#fff8dc";
+          c.lineWidth = Math.max(0.8, r * 0.07);
+          c.beginPath();
+          c.moveTo(-cw * 0.56, cy - ch * 0.14);
+          c.lineTo(cw * 0.56, cy - ch * 0.14);
+          c.stroke();
+          c.restore();
+          return;
+        }
+        if (rar === "legendary") {
+          c.save();
+          c.rotate(t * 0.7);
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const len = r * (1.75 + 0.25 * Math.sin(t * 3.2 + i));
+            c.strokeStyle = i % 2 === 0 ? sk.glow : sk.trail;
+            c.lineWidth = 2.2;
+            c.beginPath(); c.moveTo(Math.cos(a) * (r * 0.9), Math.sin(a) * (r * 0.9)); c.lineTo(Math.cos(a) * len, Math.sin(a) * len); c.stroke();
+          }
+          c.restore();
+          c.strokeStyle = sk.trail; c.lineWidth = 1.8;
+          c.beginPath(); c.arc(0, 0, r + 8 + Math.sin(t * 4) * 1.5, 0, Math.PI * 2); c.stroke();
+        } else if (rar === "epic") {
+          c.save();
+          c.strokeStyle = sk.trail; c.lineWidth = 1.5; c.globalAlpha = 0.7;
+          c.beginPath(); c.arc(0, 0, r + 7, 0, Math.PI * 2); c.stroke();
+          c.globalAlpha = 1;
+          for (let i = 0; i < 3; i++) {
+            const a = t * 2.4 + (i / 3) * Math.PI * 2;
+            c.fillStyle = i % 2 === 0 ? sk.glow : sk.trail;
+            c.beginPath(); c.arc(Math.cos(a) * (r + 7), Math.sin(a) * (r + 7), 2.8, 0, Math.PI * 2); c.fill();
+          }
+          c.restore();
+        } else if (rar === "rare") {
+          c.save();
+          c.strokeStyle = sk.trail; c.lineWidth = 1.8; c.globalAlpha = 0.55 + Math.sin(t * 4) * 0.2;
+          c.beginPath(); c.arc(0, 0, r + 6, 0, Math.PI * 2); c.stroke();
+          c.restore();
+        }
+        c.fillStyle = sk.glow; c.shadowColor = sk.glow; c.shadowBlur = rar === "common" ? 16 : 22;
+        c.beginPath(); c.arc(0, 0, r + 3, 0, Math.PI * 2); c.fill();
+        c.shadowBlur = 0;
+        c.fillStyle = sk.core;
+        c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
+      }
       function drawEclipseDisk(c, r, t) {
         const pulse = 1 + Math.sin(t * 2.4) * 0.06;
         // Soft wide solar corona halo
@@ -6847,24 +7270,17 @@
           const psk = SKINS.find(s => s.id === pr.skin) || SKINS[0];
           ctx.save(); ctx.translate(pr.x, pr.y);
           if (pr.inLevelUp && run.mode === "coop") ctx.globalAlpha = 0.42;
-          if (psk.id === "eclipse") {
-            drawEclipseDisk(ctx, 14, run.time);
-          } else {
-            ctx.fillStyle = psk.glow; ctx.shadowColor = psk.glow; ctx.shadowBlur = 16;
-            ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
-            ctx.shadowBlur = 0;
-            ctx.fillStyle = psk.core;
-            ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, Math.PI * 2); ctx.fill();
-          }
+          drawSkinOrb(ctx, psk, 13, run.time);
           ctx.shadowBlur = 0;
           // HP bar above peer
           const ratio = Math.max(0, Math.min(1, (pr.hp || 0) / Math.max(1, pr.maxHp || 100)));
+          const _barY = psk.rarity === "mythic" ? -38 : -26;
           ctx.fillStyle = "rgba(0,0,0,0.65)";
-          ctx.fillRect(-18, -26, 36, 5);
+          ctx.fillRect(-18, _barY, 36, 5);
           ctx.fillStyle = run.mode === "ffa" ? "#ff4d6d" : "#2ee59d";
-          ctx.fillRect(-18, -26, 36 * ratio, 5);
+          ctx.fillRect(-18, _barY, 36 * ratio, 5);
           ctx.fillStyle = "#fff"; ctx.font = "800 11px Inter, sans-serif"; ctx.textAlign = "center";
-          ctx.fillText(pr.inLevelUp && run.mode === "coop" ? `✦ ${pr.name}` : (pr.prestige > 0 ? `★${pr.prestige} ${pr.name}` : pr.name), 0, -32);
+          ctx.fillText(pr.inLevelUp && run.mode === "coop" ? `✦ ${pr.name}` : pr.name, 0, _barY - 6);
           ctx.restore();
           if (run.mode === "coop" && pr.orbitLv > 0) {
             const olv = pr.orbitLv, ocnt = olv >= 5 ? 5 : olv >= 4 ? 4 : olv >= 2 ? 3 : 2, orad = 66 + olv * 9;
@@ -6901,7 +7317,6 @@
         const p = run.player, skin = getSkin();
         if (!run.spectating) {
         ctx.save(); ctx.translate(p.x, p.y);
-        if (save.prestige > 0) { ctx.strokeStyle = "rgba(255,209,102,0.55)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, p.r + 9, 0, Math.PI * 2); ctx.stroke(); }
         // Dashed attack range indicator for player (max range of active weapons)
         let _pRange = 0;
         if (p.weapons.pulse || p.weapons.rail) _pRange = 650;
@@ -6923,13 +7338,7 @@
           ctx.beginPath(); ctx.arc(0, 0, p.r + 13 + Math.sin(run.time * 6) * 1.5, 0, Math.PI * 2); ctx.stroke();
         }
         if (p.invuln > 0 && Math.floor(p.invuln * 20) % 2 === 0) ctx.globalAlpha = 0.45;
-        if (skin.id === "eclipse") {
-          drawEclipseDisk(ctx, p.r, run.time);
-        } else {
-          ctx.fillStyle = skin.glow; ctx.shadowColor = skin.glow; ctx.shadowBlur = 20;
-          ctx.beginPath(); ctx.arc(0, 0, p.r + 3, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = skin.core; ctx.beginPath(); ctx.arc(0, 0, p.r - 3, 0, Math.PI * 2); ctx.fill();
-        }
+        drawSkinOrb(ctx, skin, p.r, run.time);
         ctx.restore();
         }
 
@@ -7157,7 +7566,7 @@
       document.getElementById("closeShopBtn").addEventListener("click", closeShop);
       document.getElementById("tabMeta").addEventListener("click", () => { shopTab = "meta"; prestigeConfirm = false; renderShop(); });
       document.getElementById("tabSkins").addEventListener("click", () => { shopTab = "skins"; prestigeConfirm = false; renderShop(); });
-      document.getElementById("tabPrestige").addEventListener("click", () => { shopTab = "prestige"; prestigeConfirm = false; renderShop(); });
+      if (document.getElementById("tabPrestige")) document.getElementById("tabPrestige").addEventListener("click", () => { shopTab = "meta"; renderShop(); });
 
       (document.getElementById("openAuthBtn") || document.createElement("button")).addEventListener("click", () => openAuth("login"));
       (document.getElementById("openLbBtn") || document.createElement("button")).addEventListener("click", openLeaderboard);
