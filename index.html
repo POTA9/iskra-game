@@ -486,8 +486,9 @@
     .anom-btn .am { font-size: 9.5px; color: var(--gold); font-weight: 800; }
     .anom-btn.active { border-color: var(--crimson); background: rgba(255, 77, 109, 0.16); color: #fff; }
     .anom-desc { min-height: 15px; margin-bottom: 10px; font-size: 11px; color: var(--muted); }
-    .cards-grid.class-mode { grid-template-columns: repeat(2, 1fr); }
-    @media (max-width: 520px) { .cards-grid.class-mode { grid-template-columns: 1fr; } }
+    .cards-grid.class-mode { grid-template-columns: repeat(3, 1fr); }
+    @media (max-width: 760px) { .cards-grid.class-mode { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 480px) { .cards-grid.class-mode { grid-template-columns: 1fr; } }
     .buff-pill.env {
       background: rgba(179, 136, 255, 0.16); border: 1px solid rgba(179, 136, 255, 0.5);
       color: #e9d5ff; font-weight: 800;
@@ -955,6 +956,12 @@
         { id: "nm_w10",       name: "Кошмарный жнец",    icon: "🔥", rarity: "epic",   skin: "obsidian",    desc: "Дойди до 10-й волны на сложности «Кошмар».",           prog: st => [st.nmW10 ? 1 : 0, 1] },
         { id: "coop_w10",     name: "Братство искр",     icon: "🤝", rarity: "epic",   skin: "unity",       desc: "Дойди до 10-й волны в коопе.",                         prog: st => [save.coopWave || 1, 10] },
         { id: "contract_50",  name: "Мастер контрактов", icon: "🏅", rarity: "epic",   skin: "chronobronze",desc: "Выполни 50 контрактов суммарно.",                      prog: st => [st.contractsDone || 0, 50] },
+        { id: "cm_assault",   name: "Путь Штурмовика",   icon: "💠", rarity: "epic",   skin: "cls_assault", desc: "Классом «Штурмовик» убей все 13 видов врагов и 10 боссов.", prog: st => [Object.keys((st.classEnemies && st.classEnemies.assault) || {}).length + Object.keys((st.classBosses && st.classBosses.assault) || {}).length, 23] },
+        { id: "cm_vortex",    name: "Путь Вихря",        icon: "🌀", rarity: "epic",   skin: "cls_vortex",  desc: "Классом «Вихрь» убей все 13 видов врагов и 10 боссов.",     prog: st => [Object.keys((st.classEnemies && st.classEnemies.vortex) || {}).length + Object.keys((st.classBosses && st.classBosses.vortex) || {}).length, 23] },
+        { id: "cm_storm",     name: "Путь Шторма",       icon: "⚡", rarity: "epic",   skin: "cls_storm",   desc: "Классом «Шторм» убей все 13 видов врагов и 10 боссов.",     prog: st => [Object.keys((st.classEnemies && st.classEnemies.storm) || {}).length + Object.keys((st.classBosses && st.classBosses.storm) || {}).length, 23] },
+        { id: "cm_sniper",    name: "Путь Снайпера",     icon: "🔦", rarity: "epic",   skin: "cls_sniper",  desc: "Классом «Снайпер» убей все 13 видов врагов и 10 боссов.",   prog: st => [Object.keys((st.classEnemies && st.classEnemies.sniper) || {}).length + Object.keys((st.classBosses && st.classBosses.sniper) || {}).length, 23] },
+        { id: "cm_demolisher",name: "Путь Подрывника",   icon: "💣", rarity: "epic",   skin: "cls_demo",    desc: "Классом «Подрывник» убей все 13 видов врагов и 10 боссов.", prog: st => [Object.keys((st.classEnemies && st.classEnemies.demolisher) || {}).length + Object.keys((st.classBosses && st.classBosses.demolisher) || {}).length, 23] },
+        { id: "cm_pyro",      name: "Путь Пироманта",    icon: "🔥", rarity: "epic",   skin: "cls_pyro",    desc: "Классом «Пиромант» убей все 13 видов врагов и 10 боссов.",  prog: st => [Object.keys((st.classEnemies && st.classEnemies.pyro) || {}).length + Object.keys((st.classBosses && st.classBosses.pyro) || {}).length, 23] },
 
         // --- Легендарные (7) ---
         { id: "wave_20",      name: "Легенда арены",     icon: "🏆", rarity: "legendary", skin: "solaris",  desc: "Дойди до 20-й волны.",                                 prog: st => [Math.max(save.bestWave, save.coopWave), 20] },
@@ -972,56 +979,62 @@
         { id: "wm_trail",     name: "Мастер Следа",      icon: "🔥", rarity: "legendary", skin: "trail_master", desc: "Добей Следом все 13 видов врагов и всех 10 боссов.", prog: st => [Object.keys((st.weaponEnemies && st.weaponEnemies.trail) || {}).length + Object.keys((st.weaponBosses && st.weaponBosses.trail) || {}).length, 23] },
 
         // --- Мифическая (финальная) ---
-        { id: "master_spark", name: "ПОВЕЛИТЕЛЬ ИСКРЫ",  icon: "👑", rarity: "mythic", skin: "celestial",   desc: "Получи ВСЕ остальные достижения (39/39).",             prog: st => { const req = ACHIEVEMENTS.length - 1; return [Math.min(req, (save.achievements || []).filter(id => id !== "master_spark").length), req]; } }
+        { id: "master_spark", name: "ПОВЕЛИТЕЛЬ ИСКРЫ",  icon: "👑", rarity: "mythic", skin: "celestial",   desc: "Получи ВСЕ остальные достижения (45/45).",             prog: st => { const req = ACHIEVEMENTS.length - 1; return [Math.min(req, (save.achievements || []).filter(id => id !== "master_spark").length), req]; } }
       ];
 
       const SKINS = [
-        { id: "cyan",        name: "Эфир",            rarity: "common",    achId: "",             desc: "Базовый стартовый скин.",                        core: "#ffffff", glow: "#38f9d7", trail: "#58a6ff" },
+        { id: "cyan",        name: "Эфир",            style: "orb", rarity: "common",    achId: "",             desc: "Базовый стартовый скин.",                        core: "#ffffff", glow: "#38f9d7", trail: "#58a6ff" },
         // Common
-        { id: "ember",       name: "Уголёк",          rarity: "common",    achId: "first_blood",  desc: "Тёплый жар первых побед.",                       core: "#fff1f2", glow: "#fb7185", trail: "#f97316" },
-        { id: "azure",       name: "Лазурь",          rarity: "common",    achId: "wave_5",       desc: "Чистый небесный разряд.",                        core: "#f0f9ff", glow: "#38bdf8", trail: "#0ea5e9" },
-        { id: "moss",        name: "Изумрудный лист", rarity: "common",    achId: "survive_3m",   desc: "Спокойное зелёное сияние.",                      core: "#ecfdf5", glow: "#4ade80", trail: "#16a34a" },
-        { id: "frost",       name: "Иней",            rarity: "common",    achId: "lvl_10",       desc: "Холодный кристаллический отблеск.",              core: "#f8fafc", glow: "#bae6fd", trail: "#7dd3fc" },
-        { id: "mint",        name: "Мята",            rarity: "common",    achId: "first_syn",    desc: "Свежий импульс резонанса.",                      core: "#f0fdfa", glow: "#5eead4", trail: "#14b8a6" },
-        { id: "copper",      name: "Медь",            rarity: "common",    achId: "contract_3",   desc: "Кованый бронзовый контур.",                      core: "#fffbeb", glow: "#f59e0b", trail: "#b45309" },
-        { id: "crimson",     name: "Алый клинок",     rarity: "common",    achId: "first_boss",   desc: "Цвет поверженного титана.",                      core: "#fff0f3", glow: "#ff4d6d", trail: "#ff9f1c" },
-        { id: "amber",       name: "Янтарь",          rarity: "common",    achId: "combo_20",     desc: "Плотный солнечный заряд.",                       core: "#fefce8", glow: "#fbbf24", trail: "#d97706" },
+        { id: "ember",       name: "Уголёк",          style: "orb", rarity: "common",    achId: "first_blood",  desc: "Тёплый жар первых побед.",                       core: "#fff1f2", glow: "#fb7185", trail: "#f97316" },
+        { id: "azure",       name: "Лазурь",          style: "orb", rarity: "common",    achId: "wave_5",       desc: "Чистый небесный разряд.",                        core: "#f0f9ff", glow: "#38bdf8", trail: "#0ea5e9" },
+        { id: "moss",        name: "Изумрудный лист", style: "orb", rarity: "common",    achId: "survive_3m",   desc: "Спокойное зелёное сияние.",                      core: "#ecfdf5", glow: "#4ade80", trail: "#16a34a" },
+        { id: "frost",       name: "Иней",            style: "diamond", rarity: "common",    achId: "lvl_10",       desc: "Холодный кристаллический отблеск.",              core: "#f8fafc", glow: "#bae6fd", trail: "#7dd3fc" },
+        { id: "mint",        name: "Мята",            style: "orb", rarity: "common",    achId: "first_syn",    desc: "Свежий импульс резонанса.",                      core: "#f0fdfa", glow: "#5eead4", trail: "#14b8a6" },
+        { id: "copper",      name: "Медь",            style: "hex", rarity: "common",    achId: "contract_3",   desc: "Кованый бронзовый контур.",                      core: "#fffbeb", glow: "#f59e0b", trail: "#b45309" },
+        { id: "crimson",     name: "Алый клинок",     style: "shuriken", rarity: "common",    achId: "first_boss",   desc: "Цвет поверженного титана.",                      core: "#fff0f3", glow: "#ff4d6d", trail: "#ff9f1c" },
+        { id: "amber",       name: "Янтарь",          style: "orb", rarity: "common",    achId: "combo_20",     desc: "Плотный солнечный заряд.",                       core: "#fefce8", glow: "#fbbf24", trail: "#d97706" },
         // Rare (ring halo)
-        { id: "ruby",        name: "Рубиновый контур",rarity: "rare",      achId: "kills_500",    desc: "Пульсирующее рубиновое кольцо.",                 core: "#ffe4e6", glow: "#e11d48", trail: "#fb7185" },
-        { id: "cobalt",      name: "Кобальт",         rarity: "rare",      achId: "wave_10",      desc: "Глубокое синее силовое поле.",                   core: "#eff6ff", glow: "#3b82f6", trail: "#1d4ed8" },
-        { id: "steel",       name: "Титан",           rarity: "rare",      achId: "survive_6m",   desc: "Холодный металлический барьер.",                 core: "#f1f5f9", glow: "#94a3b8", trail: "#64748b" },
-        { id: "amethyst",    name: "Аметист",         rarity: "rare",      achId: "lvl_20",       desc: "Фиолетовая грань энергии.",                      core: "#faf5ff", glow: "#a855f7", trail: "#7e22ce" },
-        { id: "gold",        name: "Солярис",         rarity: "rare",      achId: "max_1w",       desc: "Чистое золотое ядро с ореолом.",                core: "#fffdf0", glow: "#ffd166", trail: "#f59e0b" },
-        { id: "indigo",      name: "Индиго",          rarity: "rare",      achId: "two_syn",      desc: "Двойное кольцо резонанса.",                      core: "#eef2ff", glow: "#6366f1", trail: "#4338ca" },
-        { id: "sapphire",    name: "Сапфир",          rarity: "rare",      achId: "vet_w10",      desc: "Знак опытного ветерана.",                        core: "#e0f2fe", glow: "#0284c7", trail: "#38bdf8" },
-        { id: "scarlet",     name: "Багровая дуэль",  rarity: "rare",      achId: "pvp_win",      desc: "Алый ореол победителя PvP.",                    core: "#fff1f2", glow: "#f43f5e", trail: "#fda4af" },
-        { id: "brass",       name: "Латунь",          rarity: "rare",      achId: "contract_15",  desc: "Отполированное кольцо наёмника.",                core: "#fefce8", glow: "#eab308", trail: "#b45309" },
+        { id: "ruby",        name: "Рубиновый контур",style: "ring", rarity: "rare",      achId: "kills_500",    desc: "Пульсирующее рубиновое кольцо.",                 core: "#ffe4e6", glow: "#e11d48", trail: "#fb7185" },
+        { id: "cobalt",      name: "Кобальт",         style: "ring", rarity: "rare",      achId: "wave_10",      desc: "Глубокое синее силовое поле.",                   core: "#eff6ff", glow: "#3b82f6", trail: "#1d4ed8" },
+        { id: "steel",       name: "Титан",           style: "hex", rarity: "rare",      achId: "survive_6m",   desc: "Холодный металлический барьер.",                 core: "#f1f5f9", glow: "#94a3b8", trail: "#64748b" },
+        { id: "amethyst",    name: "Аметист",         style: "diamond", rarity: "rare",      achId: "lvl_20",       desc: "Фиолетовая грань энергии.",                      core: "#faf5ff", glow: "#a855f7", trail: "#7e22ce" },
+        { id: "gold",        name: "Солярис",         style: "ring", rarity: "rare",      achId: "max_1w",       desc: "Чистое золотое ядро с ореолом.",                core: "#fffdf0", glow: "#ffd166", trail: "#f59e0b" },
+        { id: "indigo",      name: "Индиго",          style: "ring", rarity: "rare",      achId: "two_syn",      desc: "Двойное кольцо резонанса.",                      core: "#eef2ff", glow: "#6366f1", trail: "#4338ca" },
+        { id: "sapphire",    name: "Сапфир",          style: "diamond", rarity: "rare",      achId: "vet_w10",      desc: "Знак опытного ветерана.",                        core: "#e0f2fe", glow: "#0284c7", trail: "#38bdf8" },
+        { id: "scarlet",     name: "Багровая дуэль",  style: "ring", rarity: "rare",      achId: "pvp_win",      desc: "Алый ореол победителя PvP.",                    core: "#fff1f2", glow: "#f43f5e", trail: "#fda4af" },
+        { id: "brass",       name: "Латунь",          style: "hex", rarity: "rare",      achId: "contract_15",  desc: "Отполированное кольцо наёмника.",                core: "#fefce8", glow: "#eab308", trail: "#b45309" },
         // Epic (orbiting sparks)
-        { id: "nova",        name: "Сверхновая",      rarity: "epic",      achId: "kills_1500",   desc: "Орбитальные искры взрыва звезды.",               core: "#fff7ed", glow: "#ff6b35", trail: "#ffd166" },
-        { id: "violet",      name: "Пустота",         rarity: "epic",      achId: "wave_15",      desc: "Тёмный аметист с вращающимися рунами.",          core: "#faf5ff", glow: "#c084fc", trail: "#818cf8" },
-        { id: "chrono",      name: "Хронос",          rarity: "epic",      achId: "survive_10m",  desc: "Вращающийся циферблат времени.",                 core: "#ecfeff", glow: "#22d3ee", trail: "#ffd166" },
-        { id: "emerald",     name: "Матрица",         rarity: "epic",      achId: "lvl_30",       desc: "Цифровой импульс с орбитальными точками.",       core: "#f0fff4", glow: "#2ee59d", trail: "#00b4d8" },
-        { id: "aurora",      name: "Полярный",        rarity: "epic",      achId: "all_enemies",  desc: "Перелив северного сияния.",                      core: "#f0f9ff", glow: "#22d3ee", trail: "#e879f9" },
-        { id: "plasma",      name: "Плазма-ядро",     rarity: "epic",      achId: "syn_5",        desc: "Живая дуга плазмы вокруг сферы.",                core: "#ffffff", glow: "#67e8f9", trail: "#c084fc" },
-        { id: "obsidian",    name: "Обсидиан",        rarity: "epic",      achId: "nm_w10",       desc: "Чёрный камень с лавовым контуром.",              core: "#181014", glow: "#ff6b35", trail: "#ffd166" },
-        { id: "unity",       name: "Союз звёзд",      rarity: "epic",      achId: "coop_w10",     desc: "Двойные спутники командной синергии.",           core: "#f5f3ff", glow: "#a78bfa", trail: "#38f9d7" },
-        { id: "chronobronze",name: "Хронобронза",     rarity: "epic",      achId: "contract_50",  desc: "Орбитальные печати мастера контрактов.",         core: "#fffbeb", glow: "#f59e0b", trail: "#38bdf8" },
+        { id: "nova",        name: "Сверхновая",      style: "nova", rarity: "epic",      achId: "kills_1500",   desc: "Орбитальные искры взрыва звезды.",               core: "#fff7ed", glow: "#ff6b35", trail: "#ffd166" },
+        { id: "violet",      name: "Пустота",         style: "nova", rarity: "epic",      achId: "wave_15",      desc: "Тёмный аметист с вращающимися рунами.",          core: "#faf5ff", glow: "#c084fc", trail: "#818cf8" },
+        { id: "chrono",      name: "Хронос",          style: "nova", rarity: "epic",      achId: "survive_10m",  desc: "Вращающийся циферблат времени.",                 core: "#ecfeff", glow: "#22d3ee", trail: "#ffd166" },
+        { id: "emerald",     name: "Матрица",         style: "hex", rarity: "epic",      achId: "lvl_30",       desc: "Цифровой импульс с орбитальными точками.",       core: "#f0fff4", glow: "#2ee59d", trail: "#00b4d8" },
+        { id: "aurora",      name: "Полярный",        style: "star", rarity: "epic",      achId: "all_enemies",  desc: "Перелив северного сияния.",                      core: "#f0f9ff", glow: "#22d3ee", trail: "#e879f9" },
+        { id: "plasma",      name: "Плазма-ядро",     style: "nova", rarity: "epic",      achId: "syn_5",        desc: "Живая дуга плазмы вокруг сферы.",                core: "#ffffff", glow: "#67e8f9", trail: "#c084fc" },
+        { id: "obsidian",    name: "Обсидиан",        style: "eclipse", rarity: "epic",      achId: "nm_w10",       desc: "Чёрный камень с лавовым контуром.",              core: "#181014", glow: "#ff6b35", trail: "#ffd166" },
+        { id: "unity",       name: "Союз звёзд",      style: "orbit", rarity: "epic",      achId: "coop_w10",     desc: "Двойные спутники командной синергии.",           core: "#f5f3ff", glow: "#a78bfa", trail: "#38f9d7" },
+        { id: "chronobronze",name: "Хронобронза",     style: "orbit", rarity: "epic",      achId: "contract_50",  desc: "Орбитальные печати мастера контрактов.",         core: "#fffbeb", glow: "#f59e0b", trail: "#38bdf8" },
+        { id: "cls_assault", name: "Вектор Штурма",   style: "hex", rarity: "epic",      achId: "cm_assault",   desc: "Орбиты искр класса «Штурмовик».",                core: "#e0f2fe", glow: "#38f9d7", trail: "#0284c7" },
+        { id: "cls_vortex",  name: "Око Циклона",     style: "shuriken", rarity: "epic",      achId: "cm_vortex",    desc: "Спутниковый вихрь класса «Вихрь».",              core: "#ecfeff", glow: "#72efdd", trail: "#6366f1" },
+        { id: "cls_storm",   name: "Сердце Грозы",    style: "orbit", rarity: "epic",      achId: "cm_storm",     desc: "Электрический заряд класса «Шторм».",            core: "#eff6ff", glow: "#60a5fa", trail: "#fde047" },
+        { id: "cls_sniper",  name: "Лазер-Прицел",    style: "diamond", rarity: "epic",      achId: "cm_sniper",    desc: "Оптический контур класса «Снайпер».",            core: "#fff1f2", glow: "#fb7185", trail: "#f8fafc" },
+        { id: "cls_demo",    name: "Детонатор",       style: "shuriken", rarity: "epic",      achId: "cm_demolisher",desc: "Зарядная аура класса «Подрывник».",              core: "#fff7ed", glow: "#f97316", trail: "#ffd166" },
+        { id: "cls_pyro",    name: "Плазменный пепел",style: "eclipse", rarity: "epic",      achId: "cm_pyro",      desc: "Пылающие искры класса «Пиромант».",              core: "#fefce8", glow: "#ef4444", trail: "#f97316" },
         // Legendary (multi-ray corona)
-        { id: "solaris",     name: "Гипер-Солнце",    rarity: "legendary", achId: "wave_20",      desc: "Сияющая солнечная корона с лучами.",             core: "#fffef0", glow: "#fde047", trail: "#f97316" },
-        { id: "valkyrie",    name: "Валькирия",       rarity: "legendary", achId: "max_4w",       desc: "Крылатый золотой контур арсенала.",              core: "#ffffff", glow: "#facc15", trail: "#38bdf8" },
-        { id: "tempest",     name: "Буревестник",     rarity: "legendary", achId: "combo_50",     desc: "Грозовой вихрь из молний вокруг ядра.",          core: "#e0f2fe", glow: "#38bdf8", trail: "#fde047" },
-        { id: "inferno",     name: "Инферно",         rarity: "legendary", achId: "hell_w10",     desc: "Пылающая корона покорителя ада.",                core: "#1f0909", glow: "#ff4d6d", trail: "#ff9f1c" },
-        { id: "eclipse",     name: "Затмение",        rarity: "legendary", achId: "all_bosses",   desc: "Чёрный диск с живой короной звезды.",            core: "#000000", glow: "#fff4d6", trail: "#ffaa33" },
-        { id: "prism",       name: "Призма",          rarity: "legendary", achId: "boss_6w",      desc: "Переливающийся радужный спектр.",                core: "#ffffff", glow: "#f472b6", trail: "#38f9d7" },
-        { id: "singularity", name: "Сингулярность",   rarity: "legendary", achId: "all_syn",      desc: "Вращающийся горизонт событий всех синергий.",    core: "#0a0418", glow: "#c084fc", trail: "#38f9d7" },
-        { id: "pulse_master",name: "Импульс-Эталон",  rarity: "legendary", achId: "wm_pulse",     desc: "Золотой калибр мастера пульса.",                 core: "#f0fdff", glow: "#38f9d7", trail: "#ffd166" },
-        { id: "orbit_master",name: "Властелин сфер",  rarity: "legendary", achId: "wm_orbit",     desc: "Спутниковая корона идеальной орбиты.",           core: "#f5f3ff", glow: "#72efdd", trail: "#a78bfa" },
-        { id: "chain_master",name: "Громовержец",     rarity: "legendary", achId: "wm_chain",     desc: "Разрядная корона повелителя молний.",            core: "#eef2ff", glow: "#60a5fa", trail: "#fde047" },
-        { id: "rail_master", name: "Рейлган-Абсолют", rarity: "legendary", achId: "wm_rail",      desc: "Гиперскоростной луч в золотой оправе.",          core: "#fff1f2", glow: "#fb7185", trail: "#38bdf8" },
-        { id: "mine_master", name: "Подрывник",       rarity: "legendary", achId: "wm_mine",      desc: "Термоядерная корона мастера бомб.",              core: "#fff7ed", glow: "#f97316", trail: "#ff4d6d" },
-        { id: "trail_master",name: "Пиромант",        rarity: "legendary", achId: "wm_trail",     desc: "Пылающий след вечного огня.",                    core: "#fefce8", glow: "#ef4444", trail: "#fbbf24" },
+        { id: "solaris",     name: "Гипер-Солнце",    style: "star", rarity: "legendary", achId: "wave_20",      desc: "Сияющая солнечная корона с лучами.",             core: "#fffef0", glow: "#fde047", trail: "#f97316" },
+        { id: "valkyrie",    name: "Валькирия",       style: "star", rarity: "legendary", achId: "max_4w",       desc: "Крылатый золотой контур арсенала.",              core: "#ffffff", glow: "#facc15", trail: "#38bdf8" },
+        { id: "tempest",     name: "Буревестник",     style: "nova", rarity: "legendary", achId: "combo_50",     desc: "Грозовой вихрь из молний вокруг ядра.",          core: "#e0f2fe", glow: "#38bdf8", trail: "#fde047" },
+        { id: "inferno",     name: "Инферно",         style: "eclipse", rarity: "legendary", achId: "hell_w10",     desc: "Пылающая корона покорителя ада.",                core: "#1f0909", glow: "#ff4d6d", trail: "#ff9f1c" },
+        { id: "eclipse",     name: "Затмение",        style: "eclipse", rarity: "legendary", achId: "all_bosses",   desc: "Чёрный диск с живой короной звезды.",            core: "#000000", glow: "#fff4d6", trail: "#ffaa33" },
+        { id: "prism",       name: "Призма",          style: "star", rarity: "legendary", achId: "boss_6w",      desc: "Переливающийся радужный спектр.",                core: "#ffffff", glow: "#f472b6", trail: "#38f9d7" },
+        { id: "singularity", name: "Сингулярность",   style: "eclipse", rarity: "legendary", achId: "all_syn",      desc: "Вращающийся горизонт событий всех синергий.",    core: "#0a0418", glow: "#c084fc", trail: "#38f9d7" },
+        { id: "pulse_master",name: "Импульс-Эталон",  style: "orbit", rarity: "legendary", achId: "wm_pulse",     desc: "Золотой калибр мастера пульса.",                 core: "#f0fdff", glow: "#38f9d7", trail: "#ffd166" },
+        { id: "orbit_master",name: "Властелин сфер",  style: "orbit", rarity: "legendary", achId: "wm_orbit",     desc: "Спутниковая корона идеальной орбиты.",           core: "#f5f3ff", glow: "#72efdd", trail: "#a78bfa" },
+        { id: "chain_master",name: "Громовержец",     style: "star", rarity: "legendary", achId: "wm_chain",     desc: "Разрядная корона повелителя молний.",            core: "#eef2ff", glow: "#60a5fa", trail: "#fde047" },
+        { id: "rail_master", name: "Рейлган-Абсолют", style: "diamond", rarity: "legendary", achId: "wm_rail",      desc: "Гиперскоростной луч в золотой оправе.",          core: "#fff1f2", glow: "#fb7185", trail: "#38bdf8" },
+        { id: "mine_master", name: "Подрывник",       style: "shuriken", rarity: "legendary", achId: "wm_mine",      desc: "Термоядерная корона мастера бомб.",              core: "#fff7ed", glow: "#f97316", trail: "#ff4d6d" },
+        { id: "trail_master",name: "Пиромант",        style: "shuriken", rarity: "legendary", achId: "wm_trail",     desc: "Пылающий след вечного огня.",                    core: "#fefce8", glow: "#ef4444", trail: "#fbbf24" },
         // Mythic (living celestial)
-        { id: "celestial",   name: "ВЛАДЫКА ИСКРЫ",   rarity: "mythic",    achId: "master_spark", desc: "Мифическая переливающаяся корона и орбиты.",     core: "#ffffff", glow: "#f472b6", trail: "#38f9d7" }
+        { id: "celestial",   name: "ВЛАДЫКА ИСКРЫ",   style: "mythic", rarity: "mythic",    achId: "master_spark", desc: "Мифическая переливающаяся корона и орбиты.",     core: "#ffffff", glow: "#f472b6", trail: "#38f9d7" }
       ];
 
       const BIOMES = [
@@ -1059,10 +1072,12 @@
       };
 
       const ARCHETYPES = [
-        { id: "assault", weaponId: "pulse", name: "Штурмовик", icon: "⚡", ultName: "Авто-шквал", desc: "+12% перезарядки. Каждые 10с авто-кольцо из 12 зарядов (Ур.15: 20)." },
+        { id: "assault", weaponId: "pulse", name: "Штурмовик", icon: "💠", ultName: "Авто-шквал", desc: "+12% перезарядки. Каждые 10с авто-кольцо из 12 зарядов (Ур.15: 20)." },
         { id: "vortex", weaponId: "orbit", name: "Вихрь", icon: "🌀", ultName: "Авто-буря", desc: "+12% скорости. Каждые 10с авто-разгон клинков на 3с (Ур.15: +волна)." },
+        { id: "storm", weaponId: "chain", name: "Шторм", icon: "⚡", ultName: "Авто-разряд", desc: "+10% перезарядки, +6% урона. Каждые 9.5с цепная молния по 6 целям (Ур.15: 10)." },
         { id: "sniper", weaponId: "rail", name: "Снайпер", icon: "🔦", ultName: "Авто-луч", desc: "+12% крита, +10% урона. Каждый 6-й крит бьёт мега-лучом (Ур.15: двойной)." },
-        { id: "demolisher", weaponId: "mine", name: "Подрывник", icon: "💣", ultName: "Авто-сброс", desc: "+22% магнита. Каждые 11с авто-сброс 2 грави-мин (Ур.15: 3 мега-мины)." }
+        { id: "demolisher", weaponId: "mine", name: "Подрывник", icon: "💣", ultName: "Авто-сброс", desc: "+22% магнита. Каждые 11с авто-сброс 2 грави-мин (Ур.15: 3 мега-мины)." },
+        { id: "pyro", weaponId: "trail", name: "Пиромант", icon: "🔥", ultName: "Авто-кольцо", desc: "+8% скорости, −12% кд рывка. Каждые 9.5с кольцо из 6 луж плазмы (Ур.15: 10)." }
       ];
       const ANOMALIES = [
         { id: "none", name: "Нет", mult: 1.0, badge: "Без", plus: "Без модификаторов", minus: "Без штрафов", desc: "Классический забег без штрафов." },
@@ -1382,7 +1397,7 @@
         maxLvl: 1, maxCombo: 0, maxSynsRun: 0,
         maxedWeapon: false, all4Maxed: false,
         vetW10: false, nmW10: false, hellW10: false,
-        enemyTypes: {}, bossTypes: {}, bossWeapons: {}, synergies: {}, weaponEnemies: {}, weaponBosses: {}
+        enemyTypes: {}, bossTypes: {}, bossWeapons: {}, synergies: {}, weaponEnemies: {}, weaponBosses: {}, classEnemies: {}, classBosses: {}
       });
       const DEFAULT_SAVE = {
         stars: 0, prestige: 0, bestTime: 0, bestWave: 1, bestKills: 0,
@@ -1439,7 +1454,9 @@
             bossWeapons: (stRaw.bossWeapons && typeof stRaw.bossWeapons === "object") ? { ...stRaw.bossWeapons } : {},
             synergies: (stRaw.synergies && typeof stRaw.synergies === "object") ? { ...stRaw.synergies } : {},
             weaponEnemies: (stRaw.weaponEnemies && typeof stRaw.weaponEnemies === "object") ? { ...stRaw.weaponEnemies } : {},
-            weaponBosses: (stRaw.weaponBosses && typeof stRaw.weaponBosses === "object") ? { ...stRaw.weaponBosses } : {}
+            weaponBosses: (stRaw.weaponBosses && typeof stRaw.weaponBosses === "object") ? { ...stRaw.weaponBosses } : {},
+            classEnemies: (stRaw.classEnemies && typeof stRaw.classEnemies === "object") ? { ...stRaw.classEnemies } : {},
+            classBosses: (stRaw.classBosses && typeof stRaw.classBosses === "object") ? { ...stRaw.classBosses } : {}
           },
           unlockedSkins: skins
         };
@@ -1773,6 +1790,8 @@
         if (!save.achStats.synergies) save.achStats.synergies = {};
         if (!save.achStats.weaponEnemies) save.achStats.weaponEnemies = {};
         if (!save.achStats.weaponBosses) save.achStats.weaponBosses = {};
+        if (!save.achStats.classEnemies) save.achStats.classEnemies = {};
+        if (!save.achStats.classBosses) save.achStats.classBosses = {};
         const _validSk = new Set(SKINS.map(x => x.id));
         const _validAch = new Set(ACHIEVEMENTS.map(x => x.id));
         const _rawSk = Array.isArray(save.unlockedSkins)
@@ -2144,6 +2163,11 @@
             if (run.player && run.player.weapons) {
               Object.keys(run.player.weapons).forEach(w => { if (run.player.weapons[w] > 0) save.achStats.bossWeapons[w] = true; });
             }
+            if (_bid && _bid !== "mirror" && run.classChosen && run.arch && run.arch.id) {
+              const _cid = run.arch.id;
+              if (!save.achStats.classBosses[_cid]) save.achStats.classBosses[_cid] = {};
+              save.achStats.classBosses[_cid][_bid] = true;
+            }
             checkAchievements(true);
           }
           showToast(`${(data && data.name) || "БОСС"} ПОВЕРЖЕН!`, 2200);
@@ -2155,6 +2179,11 @@
             if (data.wid) {
               if (!save.achStats.weaponEnemies[data.wid]) save.achStats.weaponEnemies[data.wid] = {};
               save.achStats.weaponEnemies[data.wid][data.type] = true;
+            }
+            if (run.classChosen && run.arch && run.arch.id) {
+              const _cid = run.arch.id;
+              if (!save.achStats.classEnemies[_cid]) save.achStats.classEnemies[_cid] = {};
+              save.achStats.classEnemies[_cid][data.type] = true;
             }
             checkAchievements(false);
           }
@@ -4624,7 +4653,7 @@
           run.classPickActive = true;
           upgradeCards.classList.add("class-mode");
           if (titleEl) titleEl.textContent = "ВЫБОР КЛАССА!";
-          if (subEl) subEl.textContent = "Выбери класс на весь забег — всё работает автоматически (1–4 или клик)";
+          if (subEl) subEl.textContent = "Выбери класс на весь забег — всё работает автоматически (1–6 или клик)";
           const _wSlots = Object.keys(run.player.weapons || {}).length;
           currentChoices = ARCHETYPES.map(a => {
             const _wd = a.weaponId ? WEAPON_DEFS[a.weaponId] : null;
@@ -4701,6 +4730,8 @@
           if (picked.id === "vortex") p.speed *= 1.12;
           if (picked.id === "sniper") { p.critChance = Math.min(0.85, p.critChance + 0.12); p.dmgMult += 0.1; }
           if (picked.id === "demolisher") p.magnet *= 1.22;
+          if (picked.id === "storm") { p.haste *= 0.90; p.dmgMult += 0.06; }
+          if (picked.id === "pyro") { p.speed *= 1.08; p.dashMaxCd = Math.max(1.0, p.dashMaxCd * 0.88); }
           let _grantedText = "";
           if (picked.weaponId && !(p.weapons[picked.weaponId] > 0) && Object.keys(p.weapons).length < MAX_WEAPON_SLOTS) {
             p.weapons[picked.weaponId] = 1;
@@ -5015,13 +5046,13 @@
             const a = (i / cnt) * Math.PI * 2 + run.time * 0.3;
             run.bullets.push({ x: p.x, y: p.y, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, r: 5, dmg, pierce: 2, life: 1.0, hitIds: new Set() });
           }
-          run.shockwaves.push({ x: p.x, y: p.y, r: 16, maxR: 135, life: 0.28, maxLife: 0.28, color: "#38f9d7" });
+          if (typeof synSendShockwave === "function") synSendShockwave(p.x, p.y, 135, "#38f9d7", 0.28); else run.shockwaves.push({ x: p.x, y: p.y, r: 16, maxR: 135, life: 0.28, maxLife: 0.28, color: "#38f9d7" });
           p.ultCd = p.ultMaxCd || 10;
         } else if (arch.id === "vortex") {
           p.ultActive = evo ? 3.8 : 3.0;
           p.ultTick = 0.25;
           if (!p.weapons.orbit) p.weapons.orbit = 1;
-          run.shockwaves.push({ x: p.x, y: p.y, r: 16, maxR: 145, life: 0.28, maxLife: 0.28, color: "#72efdd" });
+          if (typeof synSendShockwave === "function") synSendShockwave(p.x, p.y, 145, "#72efdd", 0.28); else run.shockwaves.push({ x: p.x, y: p.y, r: 16, maxR: 145, life: 0.28, maxLife: 0.28, color: "#72efdd" });
           p.ultCd = p.ultMaxCd || 10;
         } else if (arch.id === "demolisher") {
           const cnt = evo ? 3 : 2;
@@ -5045,6 +5076,45 @@
             }
           }
           p.ultCd = (p.ultMaxCd || 10) * 1.1;
+        } else if (arch.id === "storm") {
+          const maxJumps = evo ? 10 : 6;
+          const jumpRange = evo ? 440 : 360;
+          const dmg = Math.round(28 + p.lvl * 5);
+          const hit = new Set();
+          let sx = p.x, sy = p.y;
+          for (let j = 0; j < maxJumps; j++) {
+            let best = null, bestD = jumpRange;
+            for (const e of run.enemies) {
+              if (e.hp <= 0 || hit.has(e)) continue;
+              const d = Math.hypot(e.x - sx, e.y - sy);
+              if (d < bestD) { bestD = d; best = e; }
+            }
+            if (!best) break;
+            hit.add(best);
+            if (typeof synSendBeam === "function") synSendBeam(sx, sy, best.x, best.y, "#60a5fa", evo ? 5 : 4, 0.22);
+            damageEnemy(best, dmg, 0, 0, true, "chain");
+            sx = best.x; sy = best.y;
+          }
+          if (typeof synSendShockwave === "function") synSendShockwave(p.x, p.y, 130, "#60a5fa", 0.28);
+          p.ultCd = (p.ultMaxCd || 10) * 0.95;
+        } else if (arch.id === "pyro") {
+          const cnt = evo ? 10 : 6;
+          const ringR = evo ? 92 : 76;
+          const pr = evo ? 42 : 36;
+          const pdmg = Math.round(14 + p.lvl * 3);
+          for (let i = 0; i < cnt; i++) {
+            const a = (i / cnt) * Math.PI * 2 + run.time * 0.4;
+            const px = p.x + Math.cos(a) * ringR, py = p.y + Math.sin(a) * ringR;
+            if (typeof synSendPool === "function") synSendPool(px, py, pr, pdmg, 3.4);
+          }
+          const burstDmg = Math.round(24 + p.lvl * 4);
+          for (const e of run.enemies) {
+            if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= ringR + pr + e.r) {
+              damageEnemy(e, burstDmg, 0, 0, true, "trail");
+            }
+          }
+          if (typeof synSendShockwave === "function") synSendShockwave(p.x, p.y, ringR + pr, "#fb923c", 0.34);
+          p.ultCd = (p.ultMaxCd || 10) * 0.95;
         } else {
           p.ultCd = p.ultMaxCd || 10;
         }
@@ -5284,6 +5354,11 @@
             if (!save.achStats.weaponEnemies[_kw]) save.achStats.weaponEnemies[_kw] = {};
             save.achStats.weaponEnemies[_kw][e.type] = true;
           }
+          if (run.classChosen && run.arch && run.arch.id) {
+            const _cid = run.arch.id;
+            if (!save.achStats.classEnemies[_cid]) save.achStats.classEnemies[_cid] = {};
+            save.achStats.classEnemies[_cid][e.type] = true;
+          }
           if (run.mode === "coop" && isRoomHost() && ws && ws.readyState === 1) {
             ws.send(JSON.stringify({ type: "coop_reward", kind: "enemy_kill", data: { id: e.id || String(Date.now()), type: e.type, wid: _kw }, ts: Date.now() }));
           }
@@ -5295,6 +5370,11 @@
             if (_kw) {
               if (!save.achStats.weaponBosses[_kw]) save.achStats.weaponBosses[_kw] = {};
               save.achStats.weaponBosses[_kw][e.bossDef.id] = true;
+            }
+            if (run.classChosen && run.arch && run.arch.id) {
+              const _cid = run.arch.id;
+              if (!save.achStats.classBosses[_cid]) save.achStats.classBosses[_cid] = {};
+              save.achStats.classBosses[_cid][e.bossDef.id] = true;
             }
           }
           if (run.player && run.player.weapons) {
@@ -6836,8 +6916,37 @@
       function drawSkinOrb(c, sk, r, t) {
         if (!sk) sk = SKINS[0];
         if (sk.id === "eclipse") { drawEclipseDisk(c, r, t); return; }
+        const st = sk.style || (sk.rarity === "mythic" ? "mythic" : "orb");
         const rar = sk.rarity || "common";
-        if (rar === "mythic") {
+        // Rarity-scaled background prestige aura: harder achievement -> stronger aura!
+        if (rar === "legendary") {
+          c.save();
+          c.rotate(-t * 0.45);
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            const l = r * (2.05 + 0.28 * Math.sin(t * 3.6 + i));
+            c.strokeStyle = i % 2 === 0 ? sk.glow : sk.trail;
+            c.lineWidth = 1.7; c.globalAlpha = 0.42;
+            c.beginPath(); c.moveTo(Math.cos(a) * (r * 0.9), Math.sin(a) * (r * 0.9)); c.lineTo(Math.cos(a) * l, Math.sin(a) * l); c.stroke();
+          }
+          c.strokeStyle = "#ffd166"; c.lineWidth = 1.2; c.globalAlpha = 0.35 + Math.sin(t * 3) * 0.14;
+          c.beginPath(); c.arc(0, 0, r + 13.5, 0, Math.PI * 2); c.stroke();
+          c.restore();
+        } else if (rar === "epic") {
+          c.save();
+          c.rotate(t * 0.8);
+          c.strokeStyle = sk.trail; c.lineWidth = 1.3; c.globalAlpha = 0.32; c.setLineDash([4, 7]);
+          c.beginPath(); c.arc(0, 0, r + 12.5, 0, Math.PI * 2); c.stroke();
+          c.setLineDash([]);
+          c.restore();
+        } else if (rar === "rare") {
+          c.save();
+          c.strokeStyle = sk.glow; c.lineWidth = 1.1; c.globalAlpha = 0.20 + Math.sin(t * 3.2) * 0.08;
+          c.beginPath(); c.arc(0, 0, r + 10.5, 0, Math.PI * 2); c.stroke();
+          c.restore();
+        }
+
+        if (st === "mythic") {
           const hue = (t * 60) % 360;
           const col1 = `hsl(${hue},95%,68%)`, col2 = `hsl(${(hue + 140) % 360},95%,68%)`;
           c.save();
@@ -6861,87 +6970,439 @@
           c.beginPath(); c.arc(0, 0, r + 3, 0, Math.PI * 2); c.fill();
           c.shadowBlur = 0; c.fillStyle = "#ffffff";
           c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
-          // Animated golden-prismatic crown on top of the Mythic skin
+          // Animated golden-prismatic crown
           const bob = Math.sin(t * 3.4) * (r * 0.1);
-          const cw = r * 1.15;
-          const ch = r * 0.85;
-          const cy = -(r + 3) + bob;
+          const cw = r * 1.15, ch = r * 0.85, cy = -(r + 3) + bob;
           c.save();
           const cg = c.createLinearGradient(0, cy - ch, 0, cy);
-          cg.addColorStop(0, "#fff8c4");
-          cg.addColorStop(0.55, "#ffd166");
-          cg.addColorStop(1, "#d97706");
-          c.fillStyle = cg;
-          c.strokeStyle = "#78350f";
-          c.lineWidth = Math.max(1.1, r * 0.09);
-          c.shadowColor = "#ffd166";
-          c.shadowBlur = 12;
+          cg.addColorStop(0, "#fff8c4"); cg.addColorStop(0.55, "#ffd166"); cg.addColorStop(1, "#d97706");
+          c.fillStyle = cg; c.strokeStyle = "#78350f"; c.lineWidth = Math.max(1.1, r * 0.09);
+          c.shadowColor = "#ffd166"; c.shadowBlur = 12;
           c.beginPath();
-          c.moveTo(-cw * 0.72, cy);
-          c.lineTo(-cw * 0.88, cy - ch * 0.82);
-          c.lineTo(-cw * 0.32, cy - ch * 0.38);
-          c.lineTo(0, cy - ch * 1.12);
-          c.lineTo(cw * 0.32, cy - ch * 0.38);
-          c.lineTo(cw * 0.88, cy - ch * 0.82);
-          c.lineTo(cw * 0.72, cy);
-          c.closePath();
-          c.fill();
-          c.stroke();
-          // Jewels on crown tips
-          c.shadowBlur = 8;
-          const _jr = Math.max(1.5, r * 0.16);
-          c.fillStyle = "#38f9d7"; c.shadowColor = "#38f9d7";
-          c.beginPath(); c.arc(-cw * 0.82, cy - ch * 0.84, _jr * 0.85, 0, Math.PI * 2); c.fill();
-          c.fillStyle = col1; c.shadowColor = col1;
-          c.beginPath(); c.arc(0, cy - ch * 1.12, _jr * 1.05, 0, Math.PI * 2); c.fill();
-          c.fillStyle = "#c084fc"; c.shadowColor = "#c084fc";
-          c.beginPath(); c.arc(cw * 0.82, cy - ch * 0.84, _jr * 0.85, 0, Math.PI * 2); c.fill();
-          // Base band highlight
-          c.shadowBlur = 0;
-          c.strokeStyle = "#fff8dc";
-          c.lineWidth = Math.max(0.8, r * 0.07);
-          c.beginPath();
-          c.moveTo(-cw * 0.56, cy - ch * 0.14);
-          c.lineTo(cw * 0.56, cy - ch * 0.14);
-          c.stroke();
+          c.moveTo(-cw * 0.72, cy); c.lineTo(-cw * 0.88, cy - ch * 0.82); c.lineTo(-cw * 0.32, cy - ch * 0.38);
+          c.lineTo(0, cy - ch * 1.12); c.lineTo(cw * 0.32, cy - ch * 0.38); c.lineTo(cw * 0.88, cy - ch * 0.82);
+          c.lineTo(cw * 0.72, cy); c.closePath(); c.fill(); c.stroke();
+          c.shadowBlur = 8; const _jr = Math.max(1.5, r * 0.16);
+          c.fillStyle = "#38f9d7"; c.shadowColor = "#38f9d7"; c.beginPath(); c.arc(-cw * 0.82, cy - ch * 0.84, _jr * 0.85, 0, Math.PI * 2); c.fill();
+          c.fillStyle = col1; c.shadowColor = col1; c.beginPath(); c.arc(0, cy - ch * 1.12, _jr * 1.05, 0, Math.PI * 2); c.fill();
+          c.fillStyle = "#c084fc"; c.shadowColor = "#c084fc"; c.beginPath(); c.arc(cw * 0.82, cy - ch * 0.84, _jr * 0.85, 0, Math.PI * 2); c.fill();
+          c.shadowBlur = 0; c.strokeStyle = "#fff8dc"; c.lineWidth = Math.max(0.8, r * 0.07);
+          c.beginPath(); c.moveTo(-cw * 0.56, cy - ch * 0.14); c.lineTo(cw * 0.56, cy - ch * 0.14); c.stroke();
           c.restore();
           return;
         }
-        if (rar === "legendary") {
+
+        // === 12 BESPOKE THEMED SKINS: 6 WEAPON MASTERS & 6 CLASS MASTERS ===
+        if (sk.id === "pulse_master") {
           c.save();
-          c.rotate(t * 0.7);
+          const breathe = Math.sin(t * 2.4) * 0.8;
+          c.strokeStyle = sk.trail; c.lineWidth = 1.5; c.globalAlpha = 0.72;
+          c.beginPath(); c.arc(0, 0, r + 7 + breathe, 0, Math.PI * 2); c.stroke();
+          c.globalAlpha = 1;
+          for (let i = 0; i < 4; i++) {
+            const a = t * 1.35 + (i / 4) * Math.PI * 2;
+            const wave = 0.5 + 0.5 * Math.sin(t * 2.8 + i * Math.PI * 0.5);
+            const d = r + 4.5 + wave * 6.5;
+            const sr = 2.0 + wave * 1.2;
+            c.fillStyle = i % 2 === 0 ? sk.glow : sk.trail;
+            c.shadowColor = sk.glow; c.shadowBlur = 9;
+            c.beginPath(); c.arc(Math.cos(a) * d, Math.sin(a) * d, sr, 0, Math.PI * 2); c.fill();
+          }
+          c.restore();
+          c.fillStyle = sk.glow; c.shadowColor = sk.glow; c.shadowBlur = 18;
+          c.beginPath(); c.arc(0, 0, r + 3, 0, Math.PI * 2); c.fill();
+          c.shadowBlur = 0; c.fillStyle = sk.core;
+          c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
+          return;
+        }
+        if (sk.id === "orbit_master") {
+          c.save();
+          c.strokeStyle = "rgba(114,239,221,0.45)"; c.lineWidth = 1.3;
+          c.beginPath(); c.arc(0, 0, r + 9, 0, Math.PI * 2); c.stroke();
+          for (let i = 0; i < 5; i++) {
+            const a = t * 2.8 + (i / 5) * Math.PI * 2;
+            const bx = Math.cos(a) * (r + 9), by = Math.sin(a) * (r + 9);
+            c.save(); c.translate(bx, by); c.rotate(a + Math.PI / 2);
+            c.fillStyle = i % 2 === 0 ? sk.glow : sk.trail;
+            c.shadowColor = sk.glow; c.shadowBlur = 8;
+            c.beginPath(); c.moveTo(0, -4.2); c.lineTo(2.4, 0); c.lineTo(0, 4.2); c.lineTo(-2.4, 0); c.closePath(); c.fill();
+            c.restore();
+          }
+          c.restore();
+          c.fillStyle = sk.glow; c.shadowColor = sk.trail; c.shadowBlur = 18;
+          c.beginPath(); c.arc(0, 0, r + 2.5, 0, Math.PI * 2); c.fill();
+          c.shadowBlur = 0; c.fillStyle = sk.core;
+          c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
+          return;
+        }
+        if (sk.id === "chain_master") {
+          c.save();
+          c.strokeStyle = sk.trail; c.shadowColor = sk.glow; c.shadowBlur = 10; c.lineWidth = 1.9;
+          const seed = Math.floor(t * 14);
+          for (let i = 0; i < 3; i++) {
+            const a0 = seed * 1.7 + (i / 3) * Math.PI * 2;
+            const a1 = a0 + 0.9;
+            const r1 = r + 7, r2 = r + 11, r3 = r + 7;
+            c.beginPath();
+            c.moveTo(Math.cos(a0) * r1, Math.sin(a0) * r1);
+            c.lineTo(Math.cos((a0 + a1) * 0.5) * r2, Math.sin((a0 + a1) * 0.5) * r2);
+            c.lineTo(Math.cos(a1) * r3, Math.sin(a1) * r3);
+            c.stroke();
+          }
+          c.restore();
+          c.fillStyle = sk.glow; c.shadowColor = sk.trail; c.shadowBlur = 20;
+          c.beginPath(); c.arc(0, 0, r + 3, 0, Math.PI * 2); c.fill();
+          c.shadowBlur = 0; c.fillStyle = sk.core;
+          c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
+          return;
+        }
+        if (sk.id === "rail_master") {
+          c.save();
+          c.rotate(t * 0.65);
+          c.strokeStyle = sk.trail; c.shadowColor = sk.trail; c.shadowBlur = 10; c.lineWidth = 2.0;
+          c.beginPath(); c.moveTo(-(r + 13), 0); c.lineTo(r + 13, 0); c.stroke();
+          c.strokeStyle = sk.glow; c.shadowColor = sk.glow; c.lineWidth = 1.6;
+          c.beginPath(); c.moveTo(0, -(r + 11)); c.lineTo(0, r + 11); c.stroke();
+          c.strokeStyle = "rgba(255,255,255,0.5)"; c.lineWidth = 1.2;
+          c.beginPath(); c.arc(0, 0, r + 7, 0, Math.PI * 2); c.stroke();
+          c.restore();
+          c.fillStyle = sk.glow; c.shadowColor = sk.glow; c.shadowBlur = 18;
+          c.beginPath(); c.arc(0, 0, r + 3, 0, Math.PI * 2); c.fill();
+          c.shadowBlur = 0; c.fillStyle = sk.core;
+          c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
+          return;
+        }
+        if (sk.id === "mine_master") {
+          c.save();
+          const pr = (t * 1.6) % 1;
+          c.strokeStyle = sk.trail; c.globalAlpha = 1 - pr; c.lineWidth = 2.0;
+          c.beginPath(); c.arc(0, 0, r + 3 + pr * 11, 0, Math.PI * 2); c.stroke();
+          c.globalAlpha = 1;
+          const blink = Math.sin(t * 9) > 0;
+          for (let i = 0; i < 3; i++) {
+            const a = -t * 1.8 + (i / 3) * Math.PI * 2;
+            const mx = Math.cos(a) * (r + 8), my = Math.sin(a) * (r + 8);
+            c.fillStyle = "#1f2937"; c.strokeStyle = sk.glow; c.lineWidth = 1.3;
+            c.beginPath(); c.arc(mx, my, 3.3, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.fillStyle = blink ? "#ff4d6d" : "#ffd166";
+            c.beginPath(); c.arc(mx, my, 1.3, 0, Math.PI * 2); c.fill();
+          }
+          c.restore();
+          c.fillStyle = sk.glow; c.shadowColor = sk.trail; c.shadowBlur = 18;
+          c.beginPath(); c.arc(0, 0, r + 3, 0, Math.PI * 2); c.fill();
+          c.shadowBlur = 0; c.fillStyle = sk.core;
+          c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
+          return;
+        }
+        if (sk.id === "trail_master") {
+          c.save();
+          for (let i = 0; i < 6; i++) {
+            const a = t * 2.4 + (i / 6) * Math.PI * 2;
+            const len = r + 7 + Math.sin(t * 7 + i * 1.5) * 3.5;
+            c.fillStyle = i % 2 === 0 ? "#ef4444" : "#fbbf24";
+            c.shadowColor = "#f97316"; c.shadowBlur = 10;
+            c.beginPath();
+            c.moveTo(Math.cos(a - 0.25) * r * 0.9, Math.sin(a - 0.25) * r * 0.9);
+            c.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+            c.lineTo(Math.cos(a + 0.25) * r * 0.9, Math.sin(a + 0.25) * r * 0.9);
+            c.closePath(); c.fill();
+          }
+          c.restore();
+          c.fillStyle = sk.glow; c.shadowColor = "#f97316"; c.shadowBlur = 20;
+          c.beginPath(); c.arc(0, 0, r + 2.5, 0, Math.PI * 2); c.fill();
+          c.shadowBlur = 0; c.fillStyle = sk.core;
+          c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
+          return;
+        }
+        if (sk.id === "cls_assault") {
+          c.save();
+          c.rotate(t * 1.3);
+          c.strokeStyle = sk.trail; c.lineWidth = 2.0; c.shadowColor = sk.glow; c.shadowBlur = 8;
+          for (let i = 0; i < 3; i++) {
+            c.rotate((Math.PI * 2) / 3);
+            c.beginPath();
+            c.moveTo(r + 4, -4); c.lineTo(r + 9, 0); c.lineTo(r + 4, 4);
+            c.stroke();
+          }
+          c.restore();
+          c.fillStyle = sk.glow; c.shadowColor = sk.glow; c.shadowBlur = 18;
+          c.beginPath(); c.arc(0, 0, r + 3, 0, Math.PI * 2); c.fill();
+          c.shadowBlur = 0; c.fillStyle = sk.core;
+          c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
+          return;
+        }
+        if (sk.id === "cls_vortex") {
+          c.save();
+          c.rotate(t * 2.4);
+          for (let arm = 0; arm < 2; arm++) {
+            c.rotate(Math.PI);
+            c.strokeStyle = arm === 0 ? sk.glow : sk.trail;
+            c.lineWidth = 2.2; c.shadowColor = sk.glow; c.shadowBlur = 8;
+            c.beginPath();
+            for (let k = 0; k <= 12; k++) {
+              const a = k * 0.22;
+              const rad = r * 0.8 + k * 0.85;
+              if (k === 0) c.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+              else c.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+            }
+            c.stroke();
+          }
+          c.restore();
+          c.fillStyle = sk.glow; c.shadowColor = sk.trail; c.shadowBlur = 18;
+          c.beginPath(); c.arc(0, 0, r + 2.5, 0, Math.PI * 2); c.fill();
+          c.shadowBlur = 0; c.fillStyle = sk.core;
+          c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
+          return;
+        }
+        if (sk.id === "cls_storm") {
+          c.save();
+          c.strokeStyle = sk.trail; c.lineWidth = 1.6; c.shadowColor = sk.trail; c.shadowBlur = 10;
+          const j = Math.floor(t * 11);
+          for (let i = 0; i < 4; i++) {
+            const a = j * 1.1 + (i / 4) * Math.PI * 2;
+            c.beginPath();
+            c.moveTo(Math.cos(a) * (r + 2), Math.sin(a) * (r + 2));
+            c.lineTo(Math.cos(a + 0.18) * (r + 7), Math.sin(a + 0.18) * (r + 7));
+            c.lineTo(Math.cos(a - 0.12) * (r + 11), Math.sin(a - 0.12) * (r + 11));
+            c.stroke();
+          }
+          c.restore();
+          c.fillStyle = sk.glow; c.shadowColor = sk.glow; c.shadowBlur = 18;
+          c.beginPath(); c.arc(0, 0, r + 3, 0, Math.PI * 2); c.fill();
+          c.shadowBlur = 0; c.fillStyle = sk.core;
+          c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
+          return;
+        }
+        if (sk.id === "cls_sniper") {
+          c.save();
+          c.strokeStyle = sk.glow; c.lineWidth = 1.6; c.shadowColor = sk.glow; c.shadowBlur = 8;
+          c.beginPath(); c.arc(0, 0, r + 8, 0, Math.PI * 2); c.stroke();
+          for (let i = 0; i < 4; i++) {
+            const a = (i / 4) * Math.PI * 2;
+            c.beginPath();
+            c.moveTo(Math.cos(a) * (r + 4), Math.sin(a) * (r + 4));
+            c.lineTo(Math.cos(a) * (r + 12), Math.sin(a) * (r + 12));
+            c.stroke();
+          }
+          c.restore();
+          c.fillStyle = sk.glow; c.shadowColor = sk.glow; c.shadowBlur = 16;
+          c.beginPath(); c.arc(0, 0, r + 2.5, 0, Math.PI * 2); c.fill();
+          c.shadowBlur = 0; c.fillStyle = sk.core;
+          c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
+          c.fillStyle = "#ff4d6d";
+          c.beginPath(); c.arc(0, 0, 2.3, 0, Math.PI * 2); c.fill();
+          return;
+        }
+        if (sk.id === "cls_demo") {
+          c.save();
+          c.rotate(t * 1.4);
+          c.strokeStyle = sk.trail; c.lineWidth = 2.4; c.setLineDash([5, 4]);
+          c.beginPath(); c.arc(0, 0, r + 8, 0, Math.PI * 2); c.stroke();
+          c.setLineDash([]);
+          c.fillStyle = sk.glow;
           for (let i = 0; i < 6; i++) {
             const a = (i / 6) * Math.PI * 2;
-            const len = r * (1.75 + 0.25 * Math.sin(t * 3.2 + i));
-            c.strokeStyle = i % 2 === 0 ? sk.glow : sk.trail;
-            c.lineWidth = 2.2;
-            c.beginPath(); c.moveTo(Math.cos(a) * (r * 0.9), Math.sin(a) * (r * 0.9)); c.lineTo(Math.cos(a) * len, Math.sin(a) * len); c.stroke();
+            c.beginPath(); c.arc(Math.cos(a) * (r + 8), Math.sin(a) * (r + 8), 2.1, 0, Math.PI * 2); c.fill();
           }
           c.restore();
-          c.strokeStyle = sk.trail; c.lineWidth = 1.8;
-          c.beginPath(); c.arc(0, 0, r + 8 + Math.sin(t * 4) * 1.5, 0, Math.PI * 2); c.stroke();
-        } else if (rar === "epic") {
+          c.fillStyle = sk.glow; c.shadowColor = sk.trail; c.shadowBlur = 18;
+          c.beginPath(); c.arc(0, 0, r + 3, 0, Math.PI * 2); c.fill();
+          c.shadowBlur = 0; c.fillStyle = sk.core;
+          c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
+          return;
+        }
+        if (sk.id === "cls_pyro") {
           c.save();
-          c.strokeStyle = sk.trail; c.lineWidth = 1.5; c.globalAlpha = 0.7;
-          c.beginPath(); c.arc(0, 0, r + 7, 0, Math.PI * 2); c.stroke();
+          c.strokeStyle = "#f97316"; c.lineWidth = 2.0; c.shadowColor = "#ef4444"; c.shadowBlur = 10;
+          c.beginPath(); c.arc(0, 0, r + 6 + Math.sin(t * 5) * 1.2, 0, Math.PI * 2); c.stroke();
+          for (let i = 0; i < 4; i++) {
+            const p0 = (t * 1.5 + i * 0.25) % 1;
+            const x = Math.sin(t * 3 + i * 2.1) * (r * 0.85);
+            const y = -r * 0.3 - p0 * (r + 9);
+            c.fillStyle = i % 2 === 0 ? "#fbbf24" : "#ef4444";
+            c.globalAlpha = 1 - p0;
+            c.beginPath(); c.arc(x, y, 2.3 * (1 - p0 * 0.5), 0, Math.PI * 2); c.fill();
+          }
           c.globalAlpha = 1;
-          for (let i = 0; i < 3; i++) {
-            const a = t * 2.4 + (i / 3) * Math.PI * 2;
-            c.fillStyle = i % 2 === 0 ? sk.glow : sk.trail;
-            c.beginPath(); c.arc(Math.cos(a) * (r + 7), Math.sin(a) * (r + 7), 2.8, 0, Math.PI * 2); c.fill();
+          c.restore();
+          c.fillStyle = sk.glow; c.shadowColor = "#f97316"; c.shadowBlur = 18;
+          c.beginPath(); c.arc(0, 0, r + 3, 0, Math.PI * 2); c.fill();
+          c.shadowBlur = 0; c.fillStyle = sk.core;
+          c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
+          return;
+        }
+
+        // 1. eclipse (dark disk with blazing colored rim & streamers)
+        if (st === "eclipse") {
+          const pulse = 1 + Math.sin(t * 2.6) * 0.07;
+          c.save();
+          c.rotate(t * 0.35);
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const len = r * (1.75 + 0.35 * Math.sin(t * 2.2 + i * 1.7));
+            c.strokeStyle = i % 2 === 0 ? sk.glow : sk.trail;
+            c.lineWidth = 2.4; c.globalAlpha = 0.72;
+            c.beginPath(); c.moveTo(Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9); c.lineTo(Math.cos(a) * len, Math.sin(a) * len); c.stroke();
           }
           c.restore();
-        } else if (rar === "rare") {
+          c.strokeStyle = sk.glow; c.shadowColor = sk.trail; c.shadowBlur = 18; c.lineWidth = 2.6;
+          c.beginPath(); c.arc(0, 0, (r + 2) * pulse, 0, Math.PI * 2); c.stroke();
+          c.shadowBlur = 0; c.fillStyle = "#09060e";
+          c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
+          c.fillStyle = sk.trail; c.globalAlpha = 0.45;
+          c.beginPath(); c.arc(-r * 0.22, -r * 0.22, r * 0.28, 0, Math.PI * 2); c.fill();
+          c.globalAlpha = 1;
+          return;
+        }
+
+        // 2. ring (pulsing halo ring + rotating dual arcs)
+        if (st === "ring") {
           c.save();
-          c.strokeStyle = sk.trail; c.lineWidth = 1.8; c.globalAlpha = 0.55 + Math.sin(t * 4) * 0.2;
-          c.beginPath(); c.arc(0, 0, r + 6, 0, Math.PI * 2); c.stroke();
+          c.strokeStyle = sk.trail; c.lineWidth = 2; c.globalAlpha = 0.55 + Math.sin(t * 4) * 0.22;
+          c.beginPath(); c.arc(0, 0, r + 6 + Math.sin(t * 3.5) * 1.2, 0, Math.PI * 2); c.stroke();
+          c.rotate(t * 1.6); c.globalAlpha = 0.9; c.strokeStyle = sk.glow; c.lineWidth = 2.2;
+          c.beginPath(); c.arc(0, 0, r + 9, 0, Math.PI * 0.65); c.stroke();
+          c.beginPath(); c.arc(0, 0, r + 9, Math.PI, Math.PI * 1.65); c.stroke();
           c.restore();
         }
-        c.fillStyle = sk.glow; c.shadowColor = sk.glow; c.shadowBlur = rar === "common" ? 16 : 22;
+        // 3. hex (rotating hexagonal shield contour + vertex dots)
+        else if (st === "hex") {
+          c.save();
+          c.rotate(t * 0.9);
+          c.strokeStyle = sk.trail; c.lineWidth = 2; c.shadowColor = sk.glow; c.shadowBlur = 10;
+          c.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const hx = Math.cos(a) * (r + 7), hy = Math.sin(a) * (r + 7);
+            if (i === 0) c.moveTo(hx, hy); else c.lineTo(hx, hy);
+          }
+          c.closePath(); c.stroke();
+          c.fillStyle = sk.glow;
+          for (let i = 0; i < 6; i += 2) {
+            const a = (i / 6) * Math.PI * 2;
+            c.beginPath(); c.arc(Math.cos(a) * (r + 7), Math.sin(a) * (r + 7), 2.2, 0, Math.PI * 2); c.fill();
+          }
+          c.restore();
+        }
+        // 4. diamond -> atom (3D back half behind core)
+        else if (st === "diamond") {
+          c.save();
+          c.rotate(t * 0.45);
+          for (let i = 0; i < 2; i++) {
+            c.save();
+            c.rotate(i * (Math.PI / 2) + 0.55);
+            const col = i === 0 ? sk.glow : sk.trail;
+            c.strokeStyle = col; c.lineWidth = 1.7; c.globalAlpha = 0.48;
+            c.beginPath();
+            c.ellipse(0, 0, r + 10, r * 0.46, 0, Math.PI, Math.PI * 2);
+            c.stroke();
+            const ea = t * (i === 0 ? 2.8 : -2.5) + i * 1.7;
+            if (Math.sin(ea) < 0) {
+              c.globalAlpha = 0.65; c.fillStyle = "#e2e8f0";
+              c.beginPath();
+              c.arc(Math.cos(ea) * (r + 10), Math.sin(ea) * (r * 0.46), 1.9, 0, Math.PI * 2);
+              c.fill();
+            }
+            c.restore();
+          }
+          c.restore();
+        }
+        // 5. orbit (thin ring + 3 orbiting energy moons)
+        else if (st === "orbit") {
+          c.save();
+          c.strokeStyle = sk.trail; c.lineWidth = 1.4; c.globalAlpha = 0.6;
+          c.beginPath(); c.arc(0, 0, r + 8, 0, Math.PI * 2); c.stroke();
+          c.globalAlpha = 1;
+          for (let i = 0; i < 3; i++) {
+            const a = t * 2.5 + (i / 3) * Math.PI * 2;
+            c.fillStyle = i === 0 ? sk.glow : sk.trail;
+            c.shadowColor = sk.glow; c.shadowBlur = 8;
+            c.beginPath(); c.arc(Math.cos(a) * (r + 8), Math.sin(a) * (r + 8), 3.0, 0, Math.PI * 2); c.fill();
+          }
+          c.restore();
+        }
+        // 6. shuriken (4 spinning curved vortex blades)
+        else if (st === "shuriken") {
+          c.save();
+          c.rotate(t * 2.6);
+          c.fillStyle = sk.trail; c.shadowColor = sk.glow; c.shadowBlur = 10;
+          for (let i = 0; i < 4; i++) {
+            c.rotate(Math.PI / 2);
+            c.beginPath();
+            c.moveTo(r * 0.5, -2.2);
+            c.quadraticCurveTo(r + 6, -5.5, r + 10, 1.5);
+            c.quadraticCurveTo(r + 4, 2.5, r * 0.5, 2.2);
+            c.closePath(); c.fill();
+          }
+          c.restore();
+        }
+        // 7. star (sharp 6-point glowing star corona)
+        else if (st === "star") {
+          c.save();
+          c.rotate(t * 0.85);
+          c.fillStyle = sk.trail; c.shadowColor = sk.glow; c.shadowBlur = 14;
+          c.globalAlpha = 0.85;
+          c.beginPath();
+          for (let i = 0; i < 12; i++) {
+            const a = (i / 12) * Math.PI * 2;
+            const rad = i % 2 === 0 ? r + 9 + Math.sin(t * 4 + i) * 1.6 : r + 1.5;
+            if (i === 0) c.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+            else c.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          }
+          c.closePath(); c.fill();
+          c.restore();
+        }
+        // 8. nova (crossed dashed orbits + 4 counter-rotating sparks)
+        else if (st === "nova") {
+          c.save();
+          c.strokeStyle = sk.glow; c.lineWidth = 1.6; c.setLineDash([4, 4]);
+          c.beginPath(); c.arc(0, 0, r + 7, t * 1.9, t * 1.9 + Math.PI * 2); c.stroke();
+          c.strokeStyle = sk.trail;
+          c.beginPath(); c.arc(0, 0, r + 11, -t * 1.4, -t * 1.4 + Math.PI * 2); c.stroke();
+          c.setLineDash([]);
+          for (let i = 0; i < 4; i++) {
+            const a = -t * 2.1 + (i / 4) * Math.PI * 2;
+            c.fillStyle = i % 2 === 0 ? sk.glow : sk.trail;
+            c.beginPath(); c.arc(Math.cos(a) * (r + 11), Math.sin(a) * (r + 11), 2.3, 0, Math.PI * 2); c.fill();
+          }
+          c.restore();
+        }
+
+        // Core sphere (shared by orb & framed styles)
+        c.fillStyle = sk.glow; c.shadowColor = sk.glow; c.shadowBlur = st === "orb" ? 16 : 20;
         c.beginPath(); c.arc(0, 0, r + 3, 0, Math.PI * 2); c.fill();
         c.shadowBlur = 0;
         c.fillStyle = sk.core;
         c.beginPath(); c.arc(0, 0, r - 3, 0, Math.PI * 2); c.fill();
+        if (st === "orb") {
+          c.fillStyle = "#ffffff"; c.globalAlpha = 0.65;
+          c.beginPath(); c.arc(-r * 0.28, -r * 0.28, r * 0.24, 0, Math.PI * 2); c.fill();
+          c.globalAlpha = 1;
+        }
+        // 3D front half of atom orbits + electrons passing in front of core
+        if (st === "diamond") {
+          c.save();
+          c.rotate(t * 0.45);
+          for (let i = 0; i < 2; i++) {
+            c.save();
+            c.rotate(i * (Math.PI / 2) + 0.55);
+            const col = i === 0 ? sk.glow : sk.trail;
+            c.strokeStyle = col; c.lineWidth = 2.0; c.globalAlpha = 0.95;
+            c.shadowColor = col; c.shadowBlur = 10;
+            c.beginPath();
+            c.ellipse(0, 0, r + 10, r * 0.46, 0, 0, Math.PI);
+            c.stroke();
+            const ea = t * (i === 0 ? 2.8 : -2.5) + i * 1.7;
+            if (Math.sin(ea) >= 0) {
+              c.fillStyle = "#ffffff"; c.shadowColor = col; c.shadowBlur = 10;
+              c.beginPath();
+              c.arc(Math.cos(ea) * (r + 10), Math.sin(ea) * (r * 0.46), 2.7, 0, Math.PI * 2);
+              c.fill();
+            }
+            c.restore();
+          }
+          c.restore();
+        }
       }
       function drawEclipseDisk(c, r, t) {
         const pulse = 1 + Math.sin(t * 2.4) * 0.06;
@@ -7600,6 +8061,8 @@
           else if (e.code === "Digit2") applyUpgrade(1);
           else if (e.code === "Digit3") applyUpgrade(2);
           else if (e.code === "Digit4" && run && run.classPickActive) applyUpgrade(3);
+          else if (e.code === "Digit5" && run && run.classPickActive) applyUpgrade(4);
+          else if (e.code === "Digit6" && run && run.classPickActive) applyUpgrade(5);
           else if (e.code === "KeyR" && !(run && run.classPickActive)) rerollUpgrades();
         }
       });
