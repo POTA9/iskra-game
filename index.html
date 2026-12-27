@@ -4321,6 +4321,8 @@
         document.getElementById("tabSkins").classList.toggle("active", shopTab === "skins");
 
         const container = document.getElementById("shopContent");
+        const _prevList = container.querySelector(".shop-list, .ach-list");
+        const _prevScrollTop = (_prevList && _prevList.dataset.tab === shopTab) ? _prevList.scrollTop : 0;
         container.innerHTML = "";
 
         if (shopTab === "meta") {
@@ -4349,7 +4351,9 @@
               </div>`;
             list.appendChild(el);
           });
+          list.dataset.tab = "meta";
           container.appendChild(list);
+          if (_prevScrollTop > 0) list.scrollTop = _prevScrollTop;
           return;
         }
 
@@ -4387,7 +4391,9 @@
           }
           list.appendChild(el);
         });
+        list.dataset.tab = "skins";
         container.appendChild(list);
+        if (_prevScrollTop > 0) list.scrollTop = _prevScrollTop;
         startSkinPreviewLoop();
       }
       let _skinPrevRaf = 0;
