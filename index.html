@@ -4726,8 +4726,80 @@
         rerollBtn.disabled = run.rerolls <= 0;
       }
 
+      function isRegularPoolEmpty() {
+        if (!run || !run.player) return false;
+        const p = run.player;
+        const _wSlots = Object.keys(p.weapons || {}).length;
+        const hasWeapon = Object.values(WEAPON_DEFS).some(w => {
+          const cur = p.weapons[w.id] || 0;
+          return cur < 5 && (cur > 0 || _wSlots < MAX_WEAPON_SLOTS);
+        });
+        if (hasWeapon) return false;
+        const hasPassive = Object.values(PASSIVE_DEFS).some(pa => {
+          const cur = p.passives[pa.id] || 0;
+          return cur < 5 && !(pa.id === "armor" && p.armor >= 0.38);
+        });
+        return !hasPassive;
+      }
+      function grantAutoEndgameBonus() {
+        if (!run || !run.player || run.spectating || run.player.hp <= 0) return;
+        const p = run.player;
+        const kinds = ["end_heal", "end_shield", "end_overdrive", "end_nova", "end_vacuum", "end_dash_boost"];
+        const k = kinds[Math.floor(Math.random() * kinds.length)];
+        let label = "";
+        let col = "#38f9d7";
+        if (k === "end_heal") {
+          p.hp = Math.min(p.maxHp, p.hp + 30); p.woundTimer = 0;
+          label = "💖 Перевязка +30 HP"; col = "#2ee59d";
+        } else if (k === "end_shield") {
+          p.shieldReady = true; p.shieldCd = 0; p.invuln = Math.max(p.invuln || 0, 1.5); p.woundTimer = 0;
+          synSendShockwave(p.x, p.y, 120, "#7dd3fc", 0.35);
+          label = "🛡️ Щит и 1.5с неуязвимости"; col = "#7dd3fc";
+        } else if (k === "end_overdrive") {
+          run.overdriveTimer = Math.max(run.overdriveTimer || 0, 6);
+          label = "⚡ Форсаж 6с"; col = "#ffd166";
+        } else if (k === "end_nova") {
+          const _nr = 360, _ndmg = 55 + run.wave * 5;
+          synSendShockwave(p.x, p.y, _nr, "#38bdf8", 0.45);
+          if (run.mode === "coop" && !isRoomHost() && ws && ws.readyState === 1) {
+            ws.send(JSON.stringify({ type: "coop_fx", kind: "clear_bullets", x: Math.round(p.x), y: Math.round(p.y), r: _nr }));
+          }
+          burst(p.x, p.y, "#38bdf8", 28, 300);
+          if (Array.isArray(run.enemyBullets)) {
+            run.enemyBullets = run.enemyBullets.filter(b => Math.hypot(b.x - p.x, b.y - p.y) > _nr);
+          }
+          for (const e of run.enemies) {
+            const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1;
+            if (d <= _nr) {
+              const push = e.boss ? 0 : (1 - d / _nr) * 340;
+              damageEnemy(e, _ndmg, (dx / d) * push, (dy / d) * push, true);
+            }
+          }
+          audio.boom();
+          label = "🌊 Импульс отброса"; col = "#38bdf8";
+        } else if (k === "end_vacuum") {
+          for (const g of run.gems) { g.magnetized = true; g.x += (p.x - g.x) * 0.65; g.y += (p.y - g.y) * 0.65; }
+          if (Array.isArray(run.pickups)) {
+            for (const pk of run.pickups) { pk.x += (p.x - pk.x) * 0.65; pk.y += (p.y - pk.y) * 0.65; }
+          }
+          synSendShockwave(p.x, p.y, 190, "#a78bfa", 0.35);
+          label = "🧲 Стяжка поля"; col = "#a78bfa";
+        } else {
+          p.dashCd = 0; run.speedBuffTimer = Math.max(run.speedBuffTimer || 0, 5.0);
+          label = "💨 Ускорение 5с"; col = "#38f9d7";
+        }
+        addText(p.x, p.y - 26, label, col, true);
+        showToast(`Ур. ${p.lvl}: ${label}`, 1800);
+        audio.level();
+        updateHUD();
+      }
       function openLevelUp() {
         if (!run || run.spectating || run.player.hp <= 0) return;
+        const _needClass = run.mode !== "ffa" && !run.classChosen && run.player.lvl >= 3;
+        if (!_needClass && isRegularPoolEmpty()) {
+          grantAutoEndgameBonus();
+          return;
+        }
         state = "levelup"; audio.level();
         if (run.player.lvl % 5 === 0) run.rerolls = Math.min(5, run.rerolls + 1);
         if (run.mode === "coop" && ws && ws.readyState === 1) {
@@ -4849,7 +4921,16 @@
         }
 
         renderWeaponsHUD(); updateHUD(); audio.gem();
-        if (run.pendingLevels > 0) { run.pendingLevels--; renderLevelUpCards(); return; }
+        if (run.pendingLevels > 0) {
+          const _needC = run.mode !== "ffa" && !run.classChosen && run.player.lvl >= 3;
+          if (!_needC && isRegularPoolEmpty()) {
+            while (run.pendingLevels > 0) { run.pendingLevels--; grantAutoEndgameBonus(); }
+            levelUpOverlay.classList.add("hidden");
+            state = "playing"; lastTs = performance.now();
+            return;
+          }
+          run.pendingLevels--; renderLevelUpCards(); return;
+        }
         levelUpOverlay.classList.add("hidden");
         state = "playing"; lastTs = performance.now();
         if (run.mode === "coop" && ws && ws.readyState === 1) {
@@ -5473,7 +5554,7 @@
         const eh = isElite ? 2.6 : 1, ed = isElite ? 1.38 : 1;
 
         if (type === "boss") {
-          const isFinal = playerHasAllWeaponsMaxed() && !run.mirrorSpawned;
+          const isFinal = (playerHasAllWeaponsMaxed() || run.bossCount >= BOSS_DEFS.length) && !run.mirrorSpawned;
           if (isFinal) run.mirrorSpawned = true;
           const _randPool = run.mirrorSpawned ? [...BOSS_DEFS, FINAL_BOSS_DEF] : BOSS_DEFS;
           const bossDef = isFinal ? FINAL_BOSS_DEF : (run.mirrorSpawned ? _randPool[Math.floor(Math.random() * _randPool.length)] : BOSS_DEFS[run.bossCount % BOSS_DEFS.length]);
