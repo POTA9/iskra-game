@@ -1736,7 +1736,9 @@
               }
             }
             const hadDirty = cloudDirty;
+            const _firstReady = !cloudSnapshotReady;
             cloudSnapshotReady = true;
+            if (_firstReady) checkAchievements(true);
             if (hadDirty) cloudSave();
             refreshMenuStats();
             if (state === "shop") {
