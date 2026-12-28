@@ -1605,7 +1605,8 @@
       function persist(forceCloud = false) {
         lastPersistTs = performance.now();
         // If signed in to Firebase, NEVER store/trust progress in localStorage!
-        if (fbUser && fbDb && !cloudSaveBlocked) {
+        if (fbUser && fbDb) {
+          if (cloudSaveBlocked) return;
           cloudDirty = true;
           if (!cloudSnapshotReady) return;
           if (forceCloud || performance.now() - lastCloudTs > 1800) {
@@ -1639,8 +1640,8 @@
           if (msg.includes("permission-denied") || msg.includes("insufficient permissions")) {
             cloudSaveBlocked = true;
             cloudDirty = false;
-            safeWriteJson(SAVE_KEY, save);
-            console.warn("Firestore save disabled (insufficient permissions); saving locally.");
+            console.warn("Firestore save blocked (permission-denied). Update Firestore Rules for players/{uid} to save progress to the cloud.");
+            showToast("Нет прав записи в базу Firestore (проверь Rules)", 3800);
           } else {
             cloudDirty = true;
             console.warn("Firestore save failed:", err);
@@ -1653,6 +1654,7 @@
         cloudSnapshotReady = false;
         lockedCloudUsername = "";
         cloudDirty = false;
+        cloudSaveBlocked = false;
         if (cloudSaveTimer) { clearTimeout(cloudSaveTimer); cloudSaveTimer = null; }
       }
 
@@ -1696,28 +1698,31 @@
                 if (!cloudDirty) {
                   save.stars = remoteSave.stars;
                   save.meta = remoteSave.meta;
-                  const _mSk = new Set([...(save.unlockedSkins || []), ...(remoteSave.unlockedSkins || [])]);
-                  const _mAch = new Set([...(save.achievements || []), ...(remoteSave.achievements || [])]);
-                  save.unlockedSkins = [..._mSk];
-                  save.achievements = [..._mAch];
-                  let _localSk = "";
-                  try { _localSk = localStorage.getItem("spark_rogue_skin_v1") || ""; } catch (_) {}
-                  if (_localSk && _mSk.has(_localSk)) save.skin = _localSk;
-                  else if (save.skin && _mSk.has(save.skin)) { /* keep local */ }
-                  else if (remoteSave.skin && _mSk.has(remoteSave.skin)) save.skin = remoteSave.skin;
+                  if (cloudSnapshotReady) {
+                    const _mSk = new Set([...(save.unlockedSkins || []), ...(remoteSave.unlockedSkins || [])]);
+                    const _mAch = new Set([...(save.achievements || []), ...(remoteSave.achievements || [])]);
+                    save.unlockedSkins = [..._mSk];
+                    save.achievements = [..._mAch];
+                    if (remoteSave.skin && _mSk.has(remoteSave.skin) && !cloudDirty) save.skin = remoteSave.skin;
+                  } else {
+                    save.unlockedSkins = [...(remoteSave.unlockedSkins || ["cyan"])];
+                    save.achievements = [...(remoteSave.achievements || [])];
+                    save.skin = remoteSave.skin || "cyan";
+                  }
                   ensureAchState();
                   save.muted = remoteSave.muted;
                   save.difficulty = remoteSave.difficulty;
                 }
               } else {
-                const _prevSk = Array.isArray(save.unlockedSkins) ? save.unlockedSkins : [];
-                const _prevAch = Array.isArray(save.achievements) ? save.achievements : [];
-                save = remoteSave;
-                save.unlockedSkins = [...new Set([..._prevSk, ...(remoteSave.unlockedSkins || [])])];
-                save.achievements = [...new Set([..._prevAch, ...(remoteSave.achievements || [])])];
-                let _localSk2 = "";
-                try { _localSk2 = localStorage.getItem("spark_rogue_skin_v1") || ""; } catch (_) {}
-                if (_localSk2 && save.unlockedSkins.includes(_localSk2)) save.skin = _localSk2;
+                if (cloudSnapshotReady) {
+                  const _prevSk = Array.isArray(save.unlockedSkins) ? save.unlockedSkins : [];
+                  const _prevAch = Array.isArray(save.achievements) ? save.achievements : [];
+                  save = remoteSave;
+                  save.unlockedSkins = [...new Set([..._prevSk, ...(remoteSave.unlockedSkins || [])])];
+                  save.achievements = [...new Set([..._prevAch, ...(remoteSave.achievements || [])])];
+                } else {
+                  save = remoteSave;
+                }
                 ensureAchState();
                 save.prestige = Math.max(save.prestige, Number(data.prestige) || 0);
                 save.bestWave = Math.max(save.bestWave, Number(data.bestWave) || 1);
@@ -1766,8 +1771,10 @@
             auth.userId = user.uid;
             await refreshIdToken(user);
             if (!isRegistering) {
+              save = normalizeSave(DEFAULT_SAVE);
               auth.username = fallbackNameFromUser(user);
               try { localStorage.removeItem(AUTH_KEY); } catch (_) {}
+              try { localStorage.removeItem("spark_rogue_skin_v1"); } catch (_) {}
               attachProfileListener(user);
               refreshMenuStats();
             }
@@ -1821,11 +1828,7 @@
         }
         save.unlockedSkins = [..._cleanSk];
         save.achievements = [..._cleanAch];
-        let _prefSk = "";
-        try { _prefSk = localStorage.getItem("spark_rogue_skin_v1") || ""; } catch (_) {}
-        if (_prefSk && _validSk.has(_prefSk) && save.unlockedSkins.includes(_prefSk)) {
-          save.skin = _prefSk;
-        } else if (!save.skin || typeof save.skin !== "string" || !_validSk.has(save.skin) || !save.unlockedSkins.includes(save.skin)) {
+        if (!save.skin || typeof save.skin !== "string" || !_validSk.has(save.skin) || !save.unlockedSkins.includes(save.skin)) {
           save.skin = "cyan";
         }
       }
@@ -1853,6 +1856,7 @@
       }
       let _achCheckThrottle = 0;
       function checkAchievements(force = false) {
+        if (fbUser && !cloudSnapshotReady) return;
         ensureAchState();
         const now = performance.now();
         if (!force && now - _achCheckThrottle < 800) return;
@@ -4396,8 +4400,7 @@
             el.querySelector("button").addEventListener("click", () => {
               audio.init(); audio.gem();
               save.skin = sk.id;
-              try { localStorage.setItem("spark_rogue_skin_v1", sk.id); } catch (_) {}
-              safeWriteJson(SAVE_KEY, save);
+              if (!fbUser) safeWriteJson(SAVE_KEY, save);
               persist(true);
               renderShop();
             });
